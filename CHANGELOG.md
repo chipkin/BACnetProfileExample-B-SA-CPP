@@ -10,6 +10,40 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Updated to CAS BACnet Stack 6.x `83e04a2d` (6.1.2, 2026-12-02).
+- **README in the series order:** "Commandable outputs" moves under "The
+  scenario". The README names the `STACK_OPTION_PROFILE_B_SA` preset.
+- **Links to the stack documentation on bacnetstack.com:** the profile and BIBB
+  pages, building the examples and presets, troubleshooting and debug logging,
+  the new-device checklist, serving property values, the property callbacks,
+  the objects API, the Network Port and the `BACnetStack_Tick()` lifecycle. The
+  README's "What is BACnet?" now points to the BACnet primer.
+- **The profile example table** links each profile to its bacnetstack.com page,
+  and names the stack issues blocked examples wait on without linking them.
+- **`main.cpp` sections are numbered 1..5** by what they do, as in B-SS (the
+  actuator simulation is section 2). The property callback comment and the
+  commandable loop comment are shorter; history notes, references to internal
+  stack files and "At this Stack Pin" are gone.
+- **Plain words instead of undefined terms** ("Simulation", "BACnet Surface",
+  "Failure Mode", "Peer", "Profile Function"); the README defines the Wire Tests.
+- **TUTORIAL.md** lists what the Network Port needs you to serve, and no longer
+  names a stack file that is gone.
+- **TODO.md** no longer refers to an internal test tool.
+- **The Wire Tests** also read `State_Text` past its last element
+  (`failure_modes_test.py`).
+
+### Fixed
+
+- Reading Multi-State Input 1 `State_Text` with an array index past the end now
+  names the error, `property` / `invalid-array-index`, from the callback too,
+  as the B-SS example does; before, the callback declined without an error code.
+- A declined `Object_Name` reads back as `"Object <type>,<instance>"`, not
+  `"undefined"` (code comment and TUTORIAL).
+- `GetPropertyUnsignedInteger` no longer has a branch for the Network Port's
+  `APDU_Length`: the stack answers it for a BACnet/IP port and never asks.
+- The property callback comment pointed to a README recipe that is in
+  TUTORIAL.md.
+- `ReturnCharacterString` cuts a string to `maxElementCount - 1` octets; the
+  stack refuses one that fills the whole buffer.
 
 ## [1.4.1] - 2026-11-02
 

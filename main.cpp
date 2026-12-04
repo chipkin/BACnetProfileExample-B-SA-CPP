@@ -11,9 +11,9 @@
 // "A B-SA is a simple control device with limited resources; it is intended for
 // specific applications." (ANSI/ASHRAE 135-2024, Annex L.4.4). What it adds to a
 // B-SS is the second Data Sharing line of that clause: "Ability to allow
-// modification of some or all of its BACnet objects by another device". Its
-// Profile Function: a controller commands an output, and the actuator does what
-// the winning command says. The BIBBs:
+// modification of some or all of its BACnet objects by another device". What a
+// B-SA is for: a controller commands an output, and the actuator does what the
+// winning command says. The BIBBs:
 //
 //     DS-RP-B  - respond to ReadProperty requests (like B-SS), and
 //     DS-WP-B  - allow other devices to WriteProperty its objects (NEW)
@@ -36,16 +36,16 @@
 //     Multi-State Output 1     "Indigo"      (speed 1..3; WRITABLE, commandable)
 //     Network Port 1           "Vermilion"   (the BACnet/IP port - required)
 //
-// SIMULATION. This example drives no real hardware, so section 1b below is an
-// actuator Simulation that stands in for it: a heating valve moves the
-// temperature toward the winning Analog Output 1 command, a relay follows Binary
-// Output 1, a drive follows Multi-State Output 1, and each reports back through
-// its input. It is NOT part of the BACnet Surface - on a real device you replace
-// ActuatorSimulationTick() with your outputs and feedback inputs. Its one Failure
-// Mode is a disconnected valve actuator, which the device reports the BACnet
-// way, as Analog Output 1 Reliability NO_OUTPUT and the FAULT bit of
-// Status_Flags (cl. 12.3.7, 12.3.9). A Wire Test disconnects it through a
-// test-only hook (ACTUATOR_FAULT_FILE_VARIABLE below); nothing on the network can.
+// THE ACTUATOR SIMULATION. This example drives no real hardware, so section 2
+// below simulates it: a heating valve moves the temperature toward the winning
+// Analog Output 1 command, a relay follows Binary Output 1, a drive follows
+// Multi-State Output 1, and each reports back through its input. It is not
+// BACnet code - on a real device you replace ActuatorSimulationTick() with your
+// outputs and feedback inputs. The simulated valve actuator can also fail: it
+// can be disconnected, which the device reports the BACnet way, as Analog
+// Output 1 Reliability NO_OUTPUT and the FAULT bit of Status_Flags (cl. 12.3.7,
+// 12.3.9). The tests in tests/ disconnect it through a test-only hook
+// (ACTUATOR_FAULT_FILE_VARIABLE below); nothing on the network can.
 //
 // Output objects are COMMANDABLE: their Present_Value is driven by a 16-slot
 // BACnet Priority_Array. A WriteProperty(Present_Value, value, priority) sets a
@@ -93,7 +93,7 @@
 using namespace CASBACnetStackExampleConstants;
 
 // -----------------------------------------------------------------------------
-// 1. Example + device configuration
+// 1. Configuration: the device's identity, its objects and their values
 // -----------------------------------------------------------------------------
 static const char* APP_NAME = "BACnet B-SA (Smart Actuator) Example - C++";
 static const char* APP_VERSION = "1.4.1";
@@ -112,6 +112,8 @@ static uint32_t g_deviceInstance = 389002;
 //
 // This block is the ship checklist. Every constant below has a note saying what
 // to change it to; nothing here is safe to leave at its example value.
+// The full checklist for a new device:
+//   https://bacnetstack.com/documentation/getting-started/new-device-checklist/
 // -----------------------------------------------------------------------------
 
 // Your BACnet Vendor Identifier. 389 = Chipkin Automation Systems; change this
@@ -120,17 +122,14 @@ static uint32_t g_deviceInstance = 389002;
 // Update VENDOR_NAME below to match.
 static const uint32_t VENDOR_IDENTIFIER = 389;
 
-// The Device object's Object_Name - the DEFAULT one.
-//
-// THIS IS THE ONE THAT WILL BITE YOU. Object_Name must be unique across the
-// whole BACnet internetwork (cl. 12.1.1.4), so it must be per-unit configurable,
-// exactly like the instance. This example takes it at start-up with
-// --deviceName <text> (common/ ParseDeviceNameArg, read into g_deviceName in
-// main()); DEVICE_NAME is only what a unit announces when nobody configured it.
-// Ship two units without --deviceName and BOTH announce the same Object_Name -
-// a spec violation, and a hard BTL failure. In your product, configure the name
-// per unit (a serial number, DIP switches, a config file, or this argument) and
-// change the default below to something that says "not configured yet".
+// The Device object's Object_Name - the DEFAULT one. Object_Name must be unique
+// across the whole BACnet internetwork (cl. 12.1.1.4), so, like the instance, it
+// must be configurable per unit. This example takes it at start-up with
+// --deviceName <text>; DEVICE_NAME is only what a unit announces when nobody
+// configured it, and two such units would share a name, which the standard
+// forbids. In your product, configure the name per unit (a serial number, DIP
+// switches, a config file, or this argument) and change the default below to
+// something that says "not configured yet".
 static const char* DEVICE_NAME = "Chipkin Example B-SA";
 static const char* g_deviceName = DEVICE_NAME; // --deviceName, or the default
 
@@ -141,22 +140,9 @@ static const char* DEVICE_DESCRIPTION =
     "Demonstrates DS-RP-B + DS-WP-B: ReadProperty and WriteProperty with "
     "read-only sensor inputs and commandable outputs.";
 
-// Device identity strings (read by clients, and used to populate I-Am).
-//   VENDOR_NAME - your company name; it must match VENDOR_IDENTIFIER above.
-//   MODEL_NAME  - your model designation. This is what a building operator reads
-//                 to identify your device in a discovery tool.
-// Application_Software_Version (12) is just APP_VERSION - one source of
-// truth, so it can never drift from what --version/the startup banner
-// prints (it used to be a separate hardcoded "1.0.0" constant nobody
-// updated as APP_VERSION advanced).
-//
-// Firmware_Revision (44) names the underlying platform/stack, not this
-// example's own version - built at runtime from the CAS BACnet Stack's own
-// BACnetStack_GetAPIMajorVersion()/etc. (the same 4 calls
-// common/CASExampleHelper.cpp's PrintVersion() already uses for the startup
-// banner's "CAS BACnet Stack version: X.Y.Z.W" line), so it can never go
-// stale either - see g_firmwareRevision below, populated once right after
-// LoadBACnetFunctions() succeeds.
+// VENDOR_NAME must match VENDOR_IDENTIFIER; MODEL_NAME is what an operator reads
+// to identify your device. Application_Software_Version serves APP_VERSION, and
+// Firmware_Revision serves the stack's version (g_firmwareRevision, set in main()).
 static const char* VENDOR_NAME = "Chipkin Automation Systems";
 static const char* MODEL_NAME = "CAS BACnet Stack Example - B-SA";
 static std::string g_firmwareRevision;
@@ -170,7 +156,6 @@ static const uint32_t MULTI_STATE_INPUT_NUMBER_OF_STATES = 3;
 // The Network Port object - every BACnet device must have one. It represents
 // the BACnet/IP port this device communicates on.
 static const uint32_t NETWORK_PORT_INSTANCE = 1;       // "Vermilion"
-static const uint32_t MAX_APDU_LENGTH = 1476;          // BACnet/IP APDU length
 
 // BACnet/IP addressing the Network Port reports. The IP address and subnet mask
 // are filled in at start-up from the host's primary interface; the gateway is
@@ -182,7 +167,7 @@ static uint8_t g_ipDefaultGateway[4] = { 0, 0, 0, 0 };
 static uint16_t g_bacnetIpUdpPort = 47808;
 
 // The input objects' live values - the actuators' feedback. The Get callbacks
-// only ever hand these back; the Simulation (section 1b) is the only thing that
+// only ever hand these back; the simulation (section 2) is the only thing that
 // changes them. On a real device your feedback sampling updates them instead.
 static float g_analogInput1Value = 21.5f;       // degrees Celsius
 static uint32_t g_binaryInput1Value = 0;        // 0 = inactive, 1 = active
@@ -199,8 +184,8 @@ static const uint32_t BACNET_PRIORITY_ARRAY_SIZE = 16;
 // A BACnet commandable value: a 16-slot Priority_Array plus a Relinquish_Default.
 // Each slot is either null (relinquished) or holds a commanded value. The
 // resolved value (ResolvedCommand() below - the same answer the stack gives for
-// Present_Value) is what drives the output; here that is the Simulation in
-// section 1b. The values are kept as double and cast per object type (REAL for
+// Present_Value) is what drives the output; here that is the simulation in
+// section 2. The values are kept as double and cast per object type (REAL for
 // AO, 0/1 for BO, state number for MSO).
 struct Commandable {
     bool isSet[16];          // is slot i (1..16) commanded?
@@ -297,7 +282,8 @@ static const uint32_t RELIABILITY_NO_OUTPUT = 6;
 static uint32_t g_analogOutput1Reliability = RELIABILITY_NO_FAULT_DETECTED;
 
 // -----------------------------------------------------------------------------
-// 1b. The actuator Simulation (NOT part of the BACnet Surface)
+// 2. The actuator simulation: moves the inputs after the winning commands once a
+//    second (not BACnet code)
 //
 // Stands in for the equipment the outputs drive. Once a second:
 //   - the heating valve (Analog Output 1) moves the temperature (Analog Input 1)
@@ -311,11 +297,12 @@ static uint32_t g_analogOutput1Reliability = RELIABILITY_NO_FAULT_DETECTED;
 //
 // The disconnected valve is a TEST-ONLY hook, not a feature: when the
 // environment variable named by ACTUATOR_FAULT_FILE_VARIABLE names a file, the
-// valve actuator counts as disconnected for as long as that file exists. A Wire
-// Test creates and deletes the file. While disconnected, the valve moves nothing
-// - the temperature stays where it is whatever is commanded - and Analog Output 1
-// Reliability reads NO_OUTPUT; commands are still accepted into the
-// Priority_Array, and once the file is gone the valve obeys the winning one. On a
+// valve actuator counts as disconnected for as long as that file exists.
+// tests/failure_modes_test.py creates and deletes the file. While disconnected,
+// the valve moves nothing - the temperature stays where it is whatever is
+// commanded - and Analog Output 1 Reliability reads NO_OUTPUT; commands are still
+// accepted into the Priority_Array, and once the file is gone the valve obeys
+// the winning one. On a
 // real device, set Reliability from your output driver's own diagnostics (an
 // open-circuit detect, a position feedback that does not move, ...).
 // -----------------------------------------------------------------------------
@@ -376,55 +363,27 @@ static void ActuatorSimulationTick() {
 }
 
 // -----------------------------------------------------------------------------
-// 2. Property "get" callbacks
+// 3. Property Get callbacks: answer a client's ReadProperty
+//    https://bacnetstack.com/documentation/using-the-stack/serving-property-values/
 //
-// The stack calls these when a client reads a property. For each data type the
-// stack uses a separate callback. We return true (and fill *value) when we
-// recognise the (object, property) pair, and false otherwise.
+// The stack calls these when a client reads a property, one callback per data
+// type. Return true (and fill *value) for an (object, property) pair you serve,
+// and false for anything else.
 //
-// THE errorCode OUT-PARAMETER. Every Get callback ends with uint32_t* errorCode.
-// The stack PRESETS it to success (84) before the call, and reads it only if you
-// return false. That gives a declining callback two distinct meanings:
+// A false return is not always an error on the wire. The stack answers an error
+// only for the few properties it will not invent (Present_Value,
+// Number_Of_States, Relinquish_Default, Local_Date, Local_Time). For any other
+// property it substitutes a default: Object_Name "Object <type>,<instance>",
+// Units no-units, otherwise a zero value. Required Device properties such as
+// Max_APDU_Length_Accepted are answered that way, so do not end a callback with
+// an error. The last argument, errorCode, is read only when you return false:
+// set it only where this device knows the read is wrong (here, only State_Text
+// with an index past the end).
 //
-//   1. return false and LEAVE errorCode ALONE  -> "I have no opinion on this
-//      property." The stack falls back to its own handling (see below).
-//   2. return false and SET *errorCode         -> "This read fails, with THIS
-//      BACnet error." The client gets exactly that Error-PDU.
-//
-// WHAT false-WITHOUT-AN-ERROR-CODE ACTUALLY DOES - the most important paragraph
-// in this file, and the opposite of what most people assume. It does NOT
-// reliably produce a BACnet error. The stack only errors for the handful of
-// properties it refuses to invent: Present_Value, Number_Of_States,
-// Relinquish_Default, Local_Date, Local_Time, and a Network Port's APDU_Length.
-// For EVERYTHING ELSE, a false return means the stack SILENTLY SUBSTITUTES a
-// default:
-//     Object_Name -> the literal string "undefined"
-//     Units       -> no-units (95)
-//     otherwise   -> a datatype zero-value
-//
-// This example never has a case where it knows a read is wrong (no out-of-range
-// array index like B-SS's State_Text), so every callback below declines with
-// *errorCode* left alone throughout.
-//
-// ADDING AN OBJECT? READ THIS FIRST.
-// The consequence is the opposite of reassuring. These callbacks are not
-// uniformly strict:
-//   - GetPropertyReal / GetPropertyEnumerated / GetPropertyUnsignedInteger match
-//     on object type AND INSTANCE (directly, or via GetCommandable(), which
-//     looks up the exact type+instance pair). A new instance falls through every
-//     one of those checks.
-//   - GetPropertyBool serves Out_Of_Service on object TYPE ONLY, so a new
-//     instance of an existing type gets Out_Of_Service for free.
-// So a half-added object does NOT fail loudly. Its Present_Value errors (that
-// one is in the list above) - but its Object_Name reads back as "undefined" and
-// its Units as no-units, with no error at all. Add two objects that way and BOTH
-// report Object_Name "undefined": duplicate object names within one device, which
-// is a spec violation and a hard BTL failure, and which every scan tool will show
-// you as a healthy object. The device looks fine and is non-conformant.
-//
-// So: when you add an instance, walk EVERY callback below, then read back every
-// required property of the new object and DIFF IT against the existing one. Do
-// not trust "it scanned OK" - that is exactly the failure mode. The README's "Extending the example" recipe lists the edits.
+// Adding an object? Most callbacks match on type AND instance (directly, or via
+// GetCommandable()), so a new instance falls through them silently. TUTORIAL.md
+// "Add a second analog input" lists every edit, and why the result must be read
+// back and compared.
 // -----------------------------------------------------------------------------
 
 // REAL (floating point) - the Analog Input's Present_Value.
@@ -432,7 +391,7 @@ bool GetPropertyReal(const uint32_t deviceInstance, const uint16_t objectType,
                      const uint32_t objectInstance, const uint32_t propertyIdentifier,
                      float* value, const bool useArrayIndex,
                      const uint32_t propertyArrayIndex, uint32_t* errorCode) {
-    (void)errorCode;   // see "THE errorCode OUT-PARAMETER" above: we decline without naming an error
+    (void)errorCode;   // declines without naming an error (see the section 3 header)
     if (deviceInstance != g_deviceInstance) {
         return false;
     }
@@ -531,11 +490,10 @@ bool GetPropertyEnumerated(const uint32_t deviceInstance, const uint16_t objectT
     }
     // Units is REQUIRED on an Analog Input AND on an Analog Output. Serve BOTH.
     // If you only serve the input's, the output does not error - it silently
-    // reports no-units(95), because Units is not in the stack's
-    // valueShouldBeInitialized list and so falls through to a substituted default
-    // (see the note at the top of this section). A setpoint that reads back "no
-    // units" next to a degC sensor is the kind of thing nobody notices until
-    // commissioning.
+    // reports no-units(95), because Units is one of the properties the stack
+    // substitutes a default for rather than erroring on (see the note at the top
+    // of this section). A setpoint that reads back "no units" next to a degC
+    // sensor is the kind of thing nobody notices until commissioning.
     if (propertyIdentifier == PROPERTY_IDENTIFIER_UNITS &&
         ((objectType == OBJECT_TYPE_ANALOG_INPUT && objectInstance == ANALOG_INPUT_INSTANCE) ||
          (objectType == OBJECT_TYPE_ANALOG_OUTPUT && objectInstance == ANALOG_OUTPUT_INSTANCE))) {
@@ -559,8 +517,11 @@ bool GetPropertyEnumerated(const uint32_t deviceInstance, const uint16_t objectT
     return false;
 }
 
-// UNSIGNED INTEGER - the Multi-State Input's Present_Value, and the Device's
-// Vendor_Identifier (the stack also uses Vendor_Identifier to build I-Am).
+// UNSIGNED INTEGER - the Multi-State Input's Present_Value, the Device's
+// Vendor_Identifier (the stack also uses Vendor_Identifier to build I-Am), the
+// Network Port's Reference_Port and BACnet_IP_UDP_Port, and the Multi-State
+// Output's Priority_Array, Relinquish_Default and Number_Of_States. (The stack
+// answers a BACnet/IP port's APDU_Length itself, so it is not served here.)
 bool GetPropertyUnsignedInteger(const uint32_t deviceInstance, const uint16_t objectType,
                                 const uint32_t objectInstance, const uint32_t propertyIdentifier,
                                 uint32_t* value, const bool useArrayIndex,
@@ -593,10 +554,6 @@ bool GetPropertyUnsignedInteger(const uint32_t deviceInstance, const uint16_t ob
         return true;
     }
     if (objectType == OBJECT_TYPE_NETWORK_PORT && objectInstance == NETWORK_PORT_INSTANCE) {
-        if (propertyIdentifier == PROPERTY_IDENTIFIER_APDU_LENGTH) {
-            *value = MAX_APDU_LENGTH;
-            return true;
-        }
         if (propertyIdentifier == PROPERTY_IDENTIFIER_REFERENCE_PORT) {
             *value = NETWORK_PORT_REFERENCE_PORT_NONE;
             return true;
@@ -708,7 +665,9 @@ static bool ReturnCharacterString(const char* text, char* value,
                                   const uint32_t maxElementCount,
                                   uint8_t* encodingType) {
     uint32_t length = (uint32_t)strlen(text);
-    if (length > maxElementCount) {
+    // The stack holds at most maxElementCount - 1 octets: a string that fills the
+    // whole buffer is refused, so cut it one octet shorter.
+    if (maxElementCount > 0 && length >= maxElementCount) {
         // Truncate SILENTLY to fit the stack's buffer. maxElementCount is
         // MAX_CHARACTER_STRING_SIZE (256 in this build), and our longest string
         // (DEVICE_DESCRIPTION) fits with room to spare - so this never trips
@@ -717,7 +676,7 @@ static bool ReturnCharacterString(const char* text, char* value,
         // with nothing on the wire or console to tell you. If you lengthen any
         // served string, check it against MAX_CHARACTER_STRING_SIZE for your
         // target, or make this truncation loud.
-        length = maxElementCount;
+        length = maxElementCount - 1;
     }
     memcpy(value, text, length);
     *valueElementCount = length;
@@ -732,7 +691,6 @@ bool GetPropertyCharString(const uint32_t deviceInstance, const uint16_t objectT
                            const uint32_t maxElementCount, uint8_t* encodingType,
                            const bool useArrayIndex, const uint32_t propertyArrayIndex,
                            uint32_t* errorCode) {
-    (void)errorCode;
     if (deviceInstance != g_deviceInstance) {
         return false;
     }
@@ -748,6 +706,11 @@ bool GetPropertyCharString(const uint32_t deviceInstance, const uint16_t objectT
             return ReturnCharacterString(stateText[propertyArrayIndex - 1], value,
                                          valueElementCount, maxElementCount, encodingType);
         }
+        // The one place in this file where naming an error is right: the client
+        // asked for State_Text[n] and this object has no element n. (The stack
+        // checks n against the length served for index 0 first; this line still
+        // answers correctly if that length and this table ever disagree.)
+        *errorCode = ERROR_CODE_INVALID_ARRAY_INDEX;
         return false;
     }
 
@@ -802,7 +765,9 @@ bool GetPropertyCharString(const uint32_t deviceInstance, const uint16_t objectT
 }
 
 // -----------------------------------------------------------------------------
-// 2b. Property "set" callbacks - the heart of B-SA (DS-WP-B)
+// 4. Property Set callbacks: accept a client's WriteProperty (DS-WP-B)
+//    https://bacnetstack.com/documentation/api-reference/property-callbacks/
+//    https://bacnetstack.com/documentation/bibbs/ds-wp-b/
 //
 // The stack calls these when a client sends WriteProperty to a commandable
 // output's Present_Value. The value arrives already decoded into the matching
@@ -861,9 +826,9 @@ bool SetPropertyEnumerated(const uint32_t deviceInstance, const uint16_t objectT
         propertyIdentifier == PROPERTY_IDENTIFIER_PRESENT_VALUE) {
         // A Binary Output's Present_Value is 0 (inactive) or 1 (active). Reject
         // anything else with value-out-of-range - validating the written value is
-        // part of being a conformant DS-WP-B device. (At this Stack Pin the stack
-        // already range-checks a BACnetBinaryPV before calling here, so this line
-        // is a backstop; the Analog Output's range above has no such stack check.)
+        // part of being a conformant DS-WP-B device. (The stack (6.1.x) already
+        // checks a BACnetBinaryPV before calling here, so this line is a backstop;
+        // the Analog Output's range above has no such stack check.)
         if (value > 1) {
             *errorCode = ERROR_CODE_VALUE_OUT_OF_RANGE;
             return false;
@@ -891,9 +856,9 @@ bool SetPropertyUnsignedInteger(const uint32_t deviceInstance, const uint16_t ob
     if (c != NULL && objectType == OBJECT_TYPE_MULTI_STATE_OUTPUT &&
         propertyIdentifier == PROPERTY_IDENTIFIER_PRESENT_VALUE) {
         // A Multi-State Output's Present_Value is a state number in 1..Number_Of_States.
-        // Reject anything outside that range with value-out-of-range. (At this
-        // Stack Pin the stack already checks the state against the
-        // Number_Of_States this example serves before calling here - a backstop.)
+        // Reject anything outside that range with value-out-of-range. (The stack
+        // (6.1.x) already checks the state against the Number_Of_States this
+        // example serves before calling here - a backstop.)
         if (value < 1 || value > MULTI_STATE_OUTPUT_NUMBER_OF_STATES) {
             *errorCode = ERROR_CODE_VALUE_OUT_OF_RANGE;
             return false;
@@ -932,7 +897,7 @@ bool SetPropertyNull(const uint32_t deviceInstance, const uint16_t objectType,
 }
 
 // -----------------------------------------------------------------------------
-// 3. main()
+// 5. main(): load the stack, create the device and its objects, then run it
 // -----------------------------------------------------------------------------
 int main(int argc, char** argv) {
     // Show printf output immediately, even when stdout is piped to a file.
@@ -950,11 +915,8 @@ int main(int argc, char** argv) {
         return 1;
     }
 
-    // g_firmwareRevision (Device object property 44) - see its own doc
-    // comment above for why this is the STACK's version, not this example's
-    // own (that's Application_Software_Version/APP_VERSION instead). Must
-    // happen after LoadBACnetFunctions() (these getters ARE some of the
-    // functions it loads) and before the Device object is ever readable.
+    // Firmware_Revision is the stack's version (Application_Software_Version is
+    // APP_VERSION). Set it after LoadBACnetFunctions(), which loads these getters.
     {
         char buf[32];
         snprintf(buf, sizeof(buf), "%u.%u.%u.%u",
@@ -997,7 +959,8 @@ int main(int argc, char** argv) {
     CASExampleHelper::SetNetworkPortInstance(NETWORK_PORT_INSTANCE);
     // The transport + time callbacks are shared boilerplate.
     CASExampleHelper::RegisterCommonCallbacks();
-    // The property callbacks are specific to this example.
+    // The property callbacks are specific to this example (sections 3 and 4).
+    // https://bacnetstack.com/documentation/api-reference/property-callbacks/
     BACnetStack_RegisterCallbackGetPropertyReal(GetPropertyReal);
     BACnetStack_RegisterCallbackGetPropertyEnumerated(GetPropertyEnumerated);
     BACnetStack_RegisterCallbackGetPropertyUnsignedInteger(GetPropertyUnsignedInteger);
@@ -1036,13 +999,12 @@ int main(int argc, char** argv) {
 
     // Discovery: Who-Is/I-Am (DM-DDB-B) and Who-Has/I-Have (DM-DOB-B).
     //
-    // These need enabling even though the device already ANSWERS them. The
-    // stack's service defaults are whoIs + whoHas + readProperty only
-    // (BACnetDBDevice.cpp) - iAm and iHave are left FALSE. Who-Is is answered and
-    // the start-up I-Am is sent regardless, because neither is gated on the bit;
-    // but Protocol_Services_Supported is emitted verbatim from that bitstring, so
-    // without these calls the device DOES I-Am and I-Have while telling every
-    // client it supports neither. The README claims DM-DDB-B and DM-DOB-B; this
+    // These need enabling even though the device already ANSWERS them. By
+    // default the stack enables only Who-Is, Who-Has and ReadProperty. Who-Is is
+    // answered and the start-up I-Am is sent regardless, but
+    // Protocol_Services_Supported lists only the enabled services, so without
+    // these calls the device sends I-Am and I-Have while telling every client it
+    // supports neither. The README claims DM-DDB-B and DM-DOB-B; this
     // is what makes the claim true on the wire.
     if (!BACnetStack_SetServiceEnabled(g_deviceInstance, SERVICE_WHO_IS, true) ||
         !BACnetStack_SetServiceEnabled(g_deviceInstance, SERVICE_I_AM, true) ||
@@ -1083,6 +1045,7 @@ int main(int argc, char** argv) {
     }
 
     // --- Add the Network Port object ----------------------------------------
+    // https://bacnetstack.com/documentation/data-links/bacnet-ip/network-port/
     // Every BACnet device (Protocol_Revision 17+) must have at least one Network
     // Port object describing the port it talks on. This one is the BACnet/IP
     // application port; it is the lowest layer, so its reference port is "none".
@@ -1114,9 +1077,7 @@ int main(int argc, char** argv) {
     // IsPropertyEnabled BEFORE it ever reaches the callbacks, and for an optional
     // property that check falls back to "is it required?" - which is false. So a
     // Description branch in the callback without this enable is DEAD CODE, and
-    // the client reads back Error: unknown-property. (This example shipped
-    // exactly that bug; it was caught by a reviewer tracing the stack source, not
-    // by running it - a plausible-looking callback branch that never executes.)
+    // the client reads back Error: unknown-property.
     if (!BACnetStack_SetPropertyEnabled(g_deviceInstance, OBJECT_TYPE_DEVICE,
                                         g_deviceInstance, PROPERTY_IDENTIFIER_DESCRIPTION, true)) {
         printf("Error: Failed to enable Description on the Device object.\n");
@@ -1144,7 +1105,7 @@ int main(int argc, char** argv) {
         }
     }
 
-    // The Simulation's test-only disconnected-valve hook (section 1b).
+    // The simulation's test-only disconnected-valve hook (section 2).
     g_actuatorFaultFile = ReadEnvironmentVariable(ACTUATOR_FAULT_FILE_VARIABLE);
 
     // --- Make the output objects commandable --------------------------------
@@ -1153,31 +1114,15 @@ int main(int argc, char** argv) {
     // writing NULL relinquishes it, and the highest-priority non-null slot (or
     // Relinquish_Default) wins.
     //
-    // WORTH KNOWING BEFORE YOU COPY THIS: for ANALOG/BINARY/MULTI-STATE OUTPUT
-    // the three calls below are effectively NO-OPS. They reproduce the
-    // stack's own defaults. Verified in the stack source:
-    //   - Present_Value on an Analog Output already defaults to required AND
-    //     writable (BACnetDBPropertyProfile.cpp: presentValue -> SetProperty(
-    //     true, true, Real)), and Priority_Array / Relinquish_Default default to
-    //     required - so AddObject already enabled all three; and
-    //   - IsPropertyCommandable() (BACnetBusinessLogic.cpp) returns true for
-    //     analogOutput / binaryOutput / multiStateOutput Present_Value
-    //     UNCONDITIONALLY - it consults no enable at all.
-    // Delete this loop and these objects still accept WriteProperty. Nothing
-    // here "flips the object into commandable mode"; the stack already did.
-    //
-    // So why keep it? Because it states the commandable contract in one visible
-    // place, and because it becomes LOAD-BEARING the moment you copy this pattern
-    // to an optionally-commandable type - Analog Value, Binary Value, Multi-State
-    // Value. There Priority_Array / Relinquish_Default default to OPTIONAL (not
-    // enabled), and IsPropertyCommandable() explicitly requires BOTH to be
-    // enabled before it will treat the object as commandable. Omit these calls on
-    // an Analog Value and it silently is not commandable.
-    //
-    // Carry the INSTANCE alongside the type rather than assuming instance 1. On
-    // these output types the distinction is benign (see above) - but it is fatal
-    // on a Value type, where the enable must land on the exact object you mean.
-    // Say what you mean, so the pattern stays correct when it is copied.
+    // On an Output object these calls only repeat what the stack already does.
+    // They matter when you copy the pattern to a Value object (Analog, Binary or
+    // Multi-State Value): there Priority_Array and Relinquish_Default are optional,
+    // and the object is commandable only once both are enabled - so enable them on
+    // the exact type AND instance you mean. TUTORIAL.md "What each object type
+    // needs you to serve" lists what a commandable object needs; more:
+    // https://bacnetstack.com/documentation/using-the-stack/serving-property-values/
+    // SetPropertyEnabled / SetPropertyWritable:
+    // https://bacnetstack.com/documentation/api-reference/objects/
     struct CommandableObject { uint16_t type; uint32_t instance; };
     const CommandableObject outputs[] = {
         { OBJECT_TYPE_ANALOG_OUTPUT,      ANALOG_OUTPUT_INSTANCE },
@@ -1207,8 +1152,9 @@ int main(int argc, char** argv) {
 
     // --- Run the stack ------------------------------------------------------
     // BACnetStack_Tick() processes incoming messages and timers. Call it
-    // continuously, step the actuator Simulation beside it, and poll the
+    // continuously, step the actuator simulation beside it, and poll the
     // keyboard for interactive commands.
+    // https://bacnetstack.com/documentation/using-the-stack/lifecycle/
     bool running = true;
     while (running) {
         BACnetStack_Tick();

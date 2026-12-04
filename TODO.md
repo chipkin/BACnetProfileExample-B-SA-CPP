@@ -4,10 +4,8 @@ Open items for this example at v1.4.1 (CAS BACnet Stack `6.x` @ `1e7dffe2b`).
 
 ## Known defects
 
-None. Every check of the B-SA Profile Function and its Failure Modes passes
-(`tests/`, see [tests/README.md](tests/README.md)), and the BTL run recorded in
-[`tests/veribacnet/RESULTS.md`](tests/veribacnet/RESULTS.md) has no example-class
-finding open.
+None. Every check of what a B-SA is for, and of how it fails, passes (`tests/`,
+see [tests/README.md](tests/README.md)).
 
 ## By design, not planned
 
@@ -21,7 +19,7 @@ deliberately does not implement:
 
 ## Test-only hook
 
-The disconnected-valve Failure Mode is driven by the environment variable
+The disconnected valve is driven by the environment variable
 `CAS_EXAMPLE_TEST_ACTUATOR_FAULT_FILE`; nothing on the network can disconnect the
 simulated valve. When you port the example to hardware, set `Reliability` from your
-output driver's own diagnostics (see README "The actuator Simulation").
+output driver's own diagnostics (see README "The actuator simulation").

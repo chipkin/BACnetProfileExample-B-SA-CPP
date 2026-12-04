@@ -4,15 +4,15 @@
 
 The setup, all on one host:
 
-    test client (127.0.0.1, ephemeral UDP port) - the Peer: a Python BACnet client
+    test client (127.0.0.1, ephemeral UDP port): a Python BACnet client
         |  BACnet/IP, unicast
     BACnetExampleBSA   UDP --port   Analog / Binary / Multi-State Output 1 (commanded),
                                     Analog / Binary / Multi-State Input 1 (their feedback)
 
-The Peer plays the part of whatever commands a smart actuator on a real site - a
+The test client plays the part of whatever commands a smart actuator on a real site - a
 controller, an operator workstation, a commissioning tool. It writes and reads the
 actuator over the wire exactly as those would; nothing reaches into the example any
-other way, except the Simulation's one test-only hook: the file named by
+other way, except the simulation's one test-only hook: the file named by
 CAS_EXAMPLE_TEST_ACTUATOR_FAULT_FILE, whose existence disconnects the simulated valve.
 """
 import argparse
@@ -36,8 +36,11 @@ ANALOG_OUTPUT = (OBJECT_TYPE_ANALOG_OUTPUT, 1)                    # "Chartreuse"
 BINARY_OUTPUT = (OBJECT_TYPE_BINARY_OUTPUT, 1)                    # "Fuchsia"    - the relay
 MULTI_STATE_OUTPUT = (OBJECT_TYPE_MULTI_STATE_OUTPUT, 1)          # "Indigo"     - the speed
 
-# The outputs' Relinquish_Default and the setpoint range (main.cpp); the Simulation
-# (main.cpp section 1b) moves the temperature up to 1.0 C a second toward the setpoint.
+# Multi-State Input 1's Number_Of_States (and so the length of its State_Text).
+MULTI_STATE_INPUT_NUMBER_OF_STATES = 3
+
+# The outputs' Relinquish_Default and the setpoint range (main.cpp); the simulation
+# (main.cpp section 2) moves the temperature up to 1.0 C a second toward the setpoint.
 ANALOG_OUTPUT_DEFAULT, BINARY_OUTPUT_DEFAULT, MULTI_STATE_OUTPUT_DEFAULT = 20.0, 0, 1
 MIN_PRES_VALUE, MAX_PRES_VALUE = 10.0, 30.0
 VALVE_RATE = 1.0
@@ -52,6 +55,7 @@ PROPERTY_MAX_PRES_VALUE = 65
 PROPERTY_MIN_PRES_VALUE = 69
 PROPERTY_RELIABILITY = 103
 PROPERTY_RELINQUISH_DEFAULT = 104
+PROPERTY_STATE_TEXT = 110
 PROPERTY_STATUS_FLAGS = 111
 
 # BACnetReliability (cl. 21), BACnetStatusFlags bit order {IN_ALARM, FAULT, OVERRIDDEN,
@@ -62,6 +66,7 @@ STATUS_FLAGS_FAULT = [False, True, False, False]
 ERROR_CLASS_OBJECT, ERROR_CLASS_PROPERTY = 1, 2
 ERROR_CODE_UNKNOWN_OBJECT = 31
 ERROR_CODE_VALUE_OUT_OF_RANGE, ERROR_CODE_WRITE_ACCESS_DENIED = 37, 40
+ERROR_CODE_INVALID_ARRAY_INDEX = 42
 
 
 def parser(description):
@@ -85,7 +90,7 @@ def start_actuator(args, fault_file=None):
 
 
 class Actuator:
-    """The smart actuator as the Peer sees it: a wiretest.Client aimed at its port, with a short
+    """The smart actuator as the test client sees it: a wiretest.Client aimed at its port, with a short
     timeout and visible retries (wiretest 0.7.0 Client(retries=, timeout=)): a request
     unanswered after REQUEST_TIMEOUT is sent again, up to RETRIES times, as a BACnet client
     does (Number_Of_APDU_Retries), each resend printing [RETRY]. A busy Windows host loses the

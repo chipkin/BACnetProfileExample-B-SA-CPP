@@ -73,9 +73,9 @@ Interactive keys while running: `h` help, `q` quit, up/down disturb the simulate
   `Relinquish_Default` in the app (the `Commandable` struct); let the stack
   resolve `Present_Value`. Writes land via the `SetProperty*` callbacks (value)
   and `SetPropertyNull` (relinquish).
-- The outputs act through the **Simulation** in `main.cpp` section 1b
-  (`ActuatorSimulationTick()`), driven by `ResolvedCommand()`; it is outside the
-  BACnet Surface and labelled so in the README. Its disconnected-valve hook is
+- The outputs act through the **simulation** in `main.cpp` section 2
+  (`ActuatorSimulationTick()`), driven by `ResolvedCommand()`; it is not BACnet
+  code, and the README says so. Its disconnected-valve hook is
   test-only (`CAS_EXAMPLE_TEST_ACTUATOR_FAULT_FILE`, an environment variable) -
   never a command-line option or a menu key.
 - Match the surrounding code style: `const`-correct parameters, check every stack
@@ -89,7 +89,7 @@ Interactive keys while running: `h` help, `q` quit, up/down disturb the simulate
 
 The Wire Tests in `tests/` automate this (README "Wire Tests"): discovery,
 commanding at two priorities with the feedback following the winner, and the
-Failure Modes - `python3 tests/run_wire_tests.py --exe build/BACnetExampleBSA`.
+failure modes - `python3 tests/run_wire_tests.py --exe build/BACnetExampleBSA`.
 Run them after any change. A new check must fail with its feature removed
 (tests/README.md has the mutation table). Beyond them, verification is
 behavioural:

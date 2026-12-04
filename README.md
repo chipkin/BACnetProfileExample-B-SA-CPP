@@ -9,7 +9,7 @@ accepts **WriteProperty** to its commandable outputs, and is discoverable via
 valve brings the temperature to the commanded setpoint, a relay follows its
 command, a drive runs at the commanded speed, and each reports back through an
 input. A disconnected valve shows up as a **fault** a client can read. The
-valve, relay and drive are a [Simulation](#the-actuator-simulation); everything
+valve, relay and drive are [simulated](#the-actuator-simulation); everything
 BACnet does with them is real.
 
 **[Download a prebuilt binary](https://github.com/chipkin/BACnetProfileExample-B-SA-CPP/releases)**
@@ -42,7 +42,7 @@ does not have to support **alarming / event reporting**, **scheduling**, or
 
 **What this example does with a command:** it stores the write in the
 output's `Priority_Array`, the stack resolves `Present_Value` from it, and the
-actuator Simulation drives its (simulated) equipment from that same resolved
+actuator simulation drives its (simulated) equipment from that same resolved
 value - so a client sees the command take effect on the matching input, not
 just read back.
 
@@ -55,24 +55,8 @@ Protocol_*, ...); this example supplies the handful that are
 application-specific. The result is conformant for **Protocol_Revision 30**.
 [docs/PICS.md](docs/PICS.md) lists every property and who answers it.
 
-## Commandable outputs (the heart of B-SA)
-
-A BACnet output object's `Present_Value` is not written directly. Instead it is
-**commandable**: it is resolved from a 16-slot **`Priority_Array`** plus a
-**`Relinquish_Default`**.
-
-- A `WriteProperty(Present_Value, value, priority)` stores `value` in slot
-  `priority` (1 = highest .. 16 = lowest). If the client omits the priority,
-  BACnet uses 16.
-- A `WriteProperty(Present_Value, NULL, priority)` **relinquishes** that slot.
-- The stack reports the value in the **highest-priority non-null slot** as the
-  effective `Present_Value`; if every slot is null, it reports
-  `Relinquish_Default`.
-
-This lets several controllers command the same output at different priorities
-(e.g. a manual override at priority 8 beats a normal command at 16) and cleanly
-hand control back by writing NULL. The application just stores the array (see the
-`Commandable` struct in `main.cpp`); the stack does the priority resolution.
+More: [the B-SA profile](https://bacnetstack.com/documentation/profiles/b-sa/) on
+bacnetstack.com, and [all the profiles](https://bacnetstack.com/profiles/).
 
 ## The device this example creates
 
@@ -99,28 +83,30 @@ commanded yet). Object names follow this series' colour-naming convention
 
 What a B-SA is for, in one sentence, from Annex L.4.4 of ANSI/ASHRAE 135-2024:
 *"Ability to allow modification of some or all of its BACnet objects by another
-device"* - a controller (the **Peer** - any BACnet client, or the Python client
-in [`tests/`](tests/README.md)) commands an output, and the actuator does what
-the **winning** command says:
+device"* - a controller (any BACnet client, or the Python client in
+[`tests/`](tests/README.md)) commands an output, and the actuator does what the
+**winning** command says (see [Commandable outputs](#commandable-outputs)):
 
-1. The Peer writes Analog Output 1 `Present_Value` = `24.0` at priority 8. The
+1. The client writes Analog Output 1 `Present_Value` = `24.0` at priority 8. The
    valve opens and the temperature (Analog Input 1) climbs 1.0 C a second until
    it reads `24.0`.
-2. A second Peer writes `19.0` at priority 12. Priority 8 still wins:
+2. A second client writes `19.0` at priority 12. Priority 8 still wins:
    `Present_Value` stays `24.0`, `Priority_Array[12]` holds `19.0`, and the
    temperature does not move.
-3. The first Peer relinquishes priority 8 (writes NULL). Priority 12 wins now:
+3. The first client relinquishes priority 8 (writes NULL). Priority 12 wins now:
    the temperature falls to `19.0`. Relinquish priority 12 and the output
    returns to its `Relinquish_Default`, `20.0` - and so does the temperature.
 4. Binary Output 1 and Multi-State Output 1 work the same way; Binary Input 1
    (the relay's feedback contact) and Multi-State Input 1 (the drive's speed)
    follow the winning command within a second.
-5. **Failure Mode - a command it must refuse.** A setpoint outside
+5. **When it fails - a request it must refuse.** A setpoint outside
    `Min_Pres_Value` .. `Max_Pres_Value` (10.0 .. 30.0), a Binary Output value
    other than 0/1, or a Multi-State Output state outside 1..3 gets Error
    `property` / `value-out-of-range`, and nothing moves. A WriteProperty to an
-   input gets Error `property` / `write-access-denied`.
-6. **Failure Mode - a disconnected actuator.** When the valve actuator is
+   input gets Error `property` / `write-access-denied`. Reading an array element
+   past the end (Multi-State Input 1 `State_Text[4]`) gets Error `property` /
+   `invalid-array-index`.
+6. **When it fails - a disconnected actuator.** When the valve actuator is
    disconnected, Analog Output 1 `Reliability` reads `no-output` (6, "No
    physical device is connected to the Output object", clause 12.1) and the
    **FAULT** bit of its `Status_Flags` is TRUE (clause 12.3.7). Commands are
@@ -128,12 +114,33 @@ the **winning** command says:
    Reconnect it and `Reliability` returns to `no-fault-detected`, FAULT clears,
    and the valve obeys the winning command.
 
-### The actuator Simulation
+### Commandable outputs
+
+A BACnet output object's `Present_Value` is not written directly. Instead it is
+**commandable**: it is resolved from a 16-slot **`Priority_Array`** plus a
+**`Relinquish_Default`**.
+
+- A `WriteProperty(Present_Value, value, priority)` stores `value` in slot
+  `priority` (1 = highest .. 16 = lowest). If the client omits the priority,
+  BACnet uses 16.
+- A `WriteProperty(Present_Value, NULL, priority)` **relinquishes** that slot.
+- The stack reports the value in the **highest-priority non-null slot** as the
+  effective `Present_Value`; if every slot is null, it reports
+  `Relinquish_Default`.
+
+This lets several controllers command the same output at different priorities
+(e.g. a manual override at priority 8 beats a normal command at 16) and cleanly
+hand control back by writing NULL. The application just stores the array (see the
+`Commandable` struct in `main.cpp`); the stack does the priority resolution.
+More: [Serving property values](https://bacnetstack.com/documentation/using-the-stack/serving-property-values/)
+on bacnetstack.com.
+
+### The actuator simulation
 
 A real smart actuator drives a valve motor, a relay coil and a variable-speed
 drive, and reads back what they did. This example has none of them, so it
-**simulates** them - non-BACnet scaffolding, outside the BACnet Surface, in
-section 1b of [`main.cpp`](main.cpp) (`ActuatorSimulationTick()`, called beside
+**simulates** them - scaffolding that is not BACnet code, in section 2 of
+[`main.cpp`](main.cpp) (`ActuatorSimulationTick()`, called beside
 `BACnetStack_Tick()`). Once a second:
 
 - the **heating valve** moves the temperature (Analog Input 1) up to 1.0 C toward
@@ -149,8 +156,9 @@ section 1b of [`main.cpp`](main.cpp) (`ActuatorSimulationTick()`, called beside
 
 The **disconnected valve** is a test-only hook, not a feature: if the
 environment variable `CAS_EXAMPLE_TEST_ACTUATOR_FAULT_FILE` names a file, the
-valve actuator counts as disconnected for as long as that file exists. The Wire
-Tests create and delete it. Nothing on the network can disconnect it.
+valve actuator counts as disconnected for as long as that file exists. The
+[Wire Tests](#wire-tests) create and delete it. Nothing on the network can
+disconnect it.
 
 To port the example to hardware, replace `ActuatorSimulationTick()` with code
 that drives your outputs from `ResolvedCommand()` and samples your feedback
@@ -165,10 +173,10 @@ is the point of a profile example.
 
 | BIBB | Description | Supported |
 |------|-------------|:---------:|
-| DS-RP-B | Data Sharing - ReadProperty - B | ✅ |
-| DS-WP-B | Data Sharing - WriteProperty - B | ✅ |
-| DM-DDB-B | Device Management - Dynamic Device Binding - B | ✅ |
-| DM-DOB-B | Device Management - Dynamic Object Binding - B | ✅ |
+| [DS-RP-B](https://bacnetstack.com/documentation/bibbs/ds-rp-b/) | Data Sharing - ReadProperty - B | ✅ |
+| [DS-WP-B](https://bacnetstack.com/documentation/bibbs/ds-wp-b/) | Data Sharing - WriteProperty - B | ✅ |
+| [DM-DDB-B](https://bacnetstack.com/documentation/bibbs/dm-ddb-b/) | Device Management - Dynamic Device Binding - B | ✅ |
+| [DM-DOB-B](https://bacnetstack.com/documentation/bibbs/dm-dob-b/) | Device Management - Dynamic Object Binding - B | ✅ |
 
 ### Services (executed / B-side)
 
@@ -220,8 +228,9 @@ This is a **self-contained** project. It ships:
 - `common/` - the shared helper (UDP, callbacks, CLI, keyboard) vendored in.
 - `CMakeLists.txt` - the build, the same on Windows, Linux, and macOS.
 - `docs/PICS.md` - the conformance statement.
-- `tests/` - the Wire Tests (see [Wire Tests](#wire-tests)), and `wiretest/`, the
-  series' shared Python harness they are written against (vendored, like `common/`).
+- `TODO.md` - known gaps and what is not implemented on purpose.
+- `tests/` - the [Wire Tests](#wire-tests), and `wiretest/`, the shared Python
+  harness they are written against (vendored, like `common/`).
 - `submodules/cas-bacnet-stack/` - the **CAS BACnet Stack as a git submodule**
   (private; requires a license - see above). Its sources are compiled into the
   executable, so there is no library or DLL to build, ship, or install.
@@ -266,6 +275,13 @@ first - the build needs the stack submodule.
 If your CAS BACnet Stack lives somewhere other than the bundled submodule, point
 CMake at it: `cmake -B build -S . -D CAS_STACK_DIR=/path/to/cas-bacnet-stack`.
 
+More: [Building the examples](https://bacnetstack.com/documentation/getting-started/building-the-examples/)
+and [stack presets](https://bacnetstack.com/documentation/configuration/presets/)
+on bacnetstack.com. This example builds with the stack's default options. For a
+smaller build, the `STACK_OPTION_PROFILE_B_SA` preset turns on the services this
+example uses; choose its object types (Analog, Binary and Multi-State Input and
+Output, Network Port) yourself.
+
 ## Run
 
 ```bash
@@ -300,7 +316,9 @@ firewall. To use a different port, pass `--port` (see below).
 > **A wall of red `Error:` lines at start-up is expected and is not your bug** -
 > it is the stack's own debug logging (the device hearing its own broadcast I-Am,
 > and a one-time BACnet/SC UUID notice). [TUTORIAL.md](TUTORIAL.md#troubleshooting)
-> explains both.
+> explains both. More: [Troubleshooting](https://bacnetstack.com/documentation/getting-started/troubleshooting/)
+> and [debug logging](https://bacnetstack.com/documentation/using-the-stack/debug-logging/)
+> on bacnetstack.com.
 
 ### Command-line options
 
@@ -362,15 +380,16 @@ For a property-by-property review against the conformance statement, see
 
 ## Wire Tests
 
-The checks above, automated: a Python BACnet client (the Peer) drives the running
-example over BACnet/IP from outside it. Python 3 standard library only.
+The **Wire Tests** are the checks above, automated: Python scripts that start the
+example and act as a BACnet client, talking to it over BACnet/IP (UDP) from
+outside, as a real controller would. Python 3 standard library only.
 
 | Script | What it proves |
 |---|---|
 | `discovery_test.py` | Who-Is, the Device's `Object_List`, then for every object its `Property_List` and a ReadProperty of every property it lists - every read comes back as a value. |
 | `configuration_test.py` | The Device's identity is configurable at start-up: with `--deviceID 389902 --deviceName "Chipkin Example B-SA Unit 2"`, Who-Is, ReadProperty `Object_Name` and Who-Has by name all see the configured instance and name (and 389002 is gone); without them, the defaults; an empty or 256-byte name keeps the default with a warning, a 255-byte one is kept whole. `--help` lists exactly the options the example reads, and `--xml` prints XML. |
-| `commanding_test.py` | **The Profile Function.** Commands each output at two priorities; `Present_Value`, `Priority_Array` and `Current_Command_Priority` follow the winning command, and the feedback input follows it too - through a lower-priority write that must change nothing, two relinquishes, and back to `Relinquish_Default`. Fails against an example that only stores commands. |
-| `failure_modes_test.py` | **The Failure Modes.** Disconnects the valve actuator: `Reliability` `no-output`, `Status_Flags` FAULT, a command accepted but not obeyed; reconnects it: all clear, the valve obeys. Then out-of-range writes (`value-out-of-range`, nothing moves) and a write to an input (`write-access-denied`). |
+| `commanding_test.py` | **What a B-SA is for.** Commands each output at two priorities; `Present_Value`, `Priority_Array` and `Current_Command_Priority` follow the winning command, and the feedback input follows it too - through a lower-priority write that must change nothing, two relinquishes, and back to `Relinquish_Default`. Fails against an example that only stores commands. |
+| `failure_modes_test.py` | **When it fails.** Disconnects the valve actuator: `Reliability` `no-output`, `Status_Flags` FAULT, a command accepted but not obeyed; reconnects it: all clear, the valve obeys. Then out-of-range writes (`value-out-of-range`, nothing moves), a write to an input (`write-access-denied`), and a read of `State_Text` past its last element (`invalid-array-index`). |
 
 Run them all:
 
@@ -385,66 +404,66 @@ smoke test. [tests/README.md](tests/README.md) says what each check proves.
 
 ## The BACnet profile example series
 
-<!-- PROFILE-TABLE:BEGIN (generated from cas-bacnet-stack-examples/docs/profile-table.md - do not edit here) -->
-There is one example repository per standardized device profile in ASHRAE 135-2024 Annex L. An example marked ⛔ is blocked: the stack cannot yet perform that profile's function through its customer interface, and the example's README says what it does today. Pick the profile your device claims, then the language you build in. "Ask" means the example hasn't been built yet for that language - [contact Chipkin](https://store.chipkin.com/contact-us) if you need one.
+<!-- PROFILE-TABLE:BEGIN (the same table is in every example repository: change them all together) -->
+There is one example repository per standardized device profile in ASHRAE 135-2024 Annex L. An example marked ⛔ is blocked: the stack cannot yet perform that profile's function through its public API, and the example's README says what it does today. Pick the profile your device claims, then the language you build in. "Ask" means the example hasn't been built yet for that language - [contact Chipkin](https://store.chipkin.com/contact-us) if you need one.
 
 ### Controllers (Annex L.4)
 
 | Profile | C++ | Node.js | C# | Rust | Python | Go |
 |---|---|---|---|---|---|---|
-| **B-SS** Smart Sensor | [B-SS-CPP](https://github.com/chipkin/BACnetProfileExample-B-SS-CPP) | [B-SS-Node](https://github.com/chipkin/BACnetProfileExample-B-SS-Node) | [B-SS-CS](https://github.com/chipkin/BACnetProfileExample-B-SS-CS) | [B-SS-Rust](https://github.com/chipkin/BACnetProfileExample-B-SS-Rust) | [B-SS-Python](https://github.com/chipkin/BACnetProfileExample-B-SS-Python) | [B-SS-Go](https://github.com/chipkin/BACnetProfileExample-B-SS-Go) |
-| **B-SA** Smart Actuator | [B-SA-CPP](https://github.com/chipkin/BACnetProfileExample-B-SA-CPP) | Ask | Ask | Ask | Ask | Ask |
-| **B-ASC** Application Specific Controller | [B-ASC-CPP](https://github.com/chipkin/BACnetProfileExample-B-ASC-CPP) | [B-ASC-Node](https://github.com/chipkin/BACnetProfileExample-B-ASC-Node) | Ask | Ask | Ask | Ask |
-| **B-AAC** Advanced Application Controller | [B-AAC-CPP](https://github.com/chipkin/BACnetProfileExample-B-AAC-CPP) | Ask | Ask | Ask | Ask | Ask |
-| **B-BC** Building Controller | [B-BC-CPP](https://github.com/chipkin/BACnetProfileExample-B-BC-CPP) | Ask | Ask | Ask | Ask | Ask |
+| [**B-SS**](https://bacnetstack.com/documentation/profiles/b-ss/) Smart Sensor | [B-SS-CPP](https://github.com/chipkin/BACnetProfileExample-B-SS-CPP) | [B-SS-Node](https://github.com/chipkin/BACnetProfileExample-B-SS-Node) | [B-SS-CS](https://github.com/chipkin/BACnetProfileExample-B-SS-CS) | [B-SS-Rust](https://github.com/chipkin/BACnetProfileExample-B-SS-Rust) | [B-SS-Python](https://github.com/chipkin/BACnetProfileExample-B-SS-Python) | [B-SS-Go](https://github.com/chipkin/BACnetProfileExample-B-SS-Go) |
+| [**B-SA**](https://bacnetstack.com/documentation/profiles/b-sa/) Smart Actuator | [B-SA-CPP](https://github.com/chipkin/BACnetProfileExample-B-SA-CPP) | Ask | Ask | Ask | Ask | Ask |
+| [**B-ASC**](https://bacnetstack.com/documentation/profiles/b-asc/) Application Specific Controller | [B-ASC-CPP](https://github.com/chipkin/BACnetProfileExample-B-ASC-CPP) | [B-ASC-Node](https://github.com/chipkin/BACnetProfileExample-B-ASC-Node) | Ask | Ask | Ask | Ask |
+| [**B-AAC**](https://bacnetstack.com/documentation/profiles/b-aac/) Advanced Application Controller | [B-AAC-CPP](https://github.com/chipkin/BACnetProfileExample-B-AAC-CPP) | Ask | Ask | Ask | Ask | Ask |
+| [**B-BC**](https://bacnetstack.com/documentation/profiles/b-bc/) Building Controller | [B-BC-CPP](https://github.com/chipkin/BACnetProfileExample-B-BC-CPP) | Ask | Ask | Ask | Ask | Ask |
 
 ### Life safety controllers (Annex L.5)
 
 | Profile | C++ | Node.js | C# | Rust | Python | Go |
 |---|---|---|---|---|---|---|
-| **B-LSC** Life Safety Controller | [B-LSC-CPP](https://github.com/chipkin/BACnetProfileExample-B-LSC-CPP) | Ask | Ask | Ask | Ask | Ask |
-| **B-ALSC** Advanced Life Safety Controller | [B-ALSC-CPP](https://github.com/chipkin/BACnetProfileExample-B-ALSC-CPP) | Ask | Ask | Ask | Ask | Ask |
+| [**B-LSC**](https://bacnetstack.com/documentation/profiles/b-lsc/) Life Safety Controller | [B-LSC-CPP](https://github.com/chipkin/BACnetProfileExample-B-LSC-CPP) | Ask | Ask | Ask | Ask | Ask |
+| [**B-ALSC**](https://bacnetstack.com/documentation/profiles/b-alsc/) Advanced Life Safety Controller | [B-ALSC-CPP](https://github.com/chipkin/BACnetProfileExample-B-ALSC-CPP) | Ask | Ask | Ask | Ask | Ask |
 
 ### Access control controllers (Annex L.6)
 
 | Profile | C++ | Node.js | C# | Rust | Python | Go |
 |---|---|---|---|---|---|---|
-| **B-ACC** Access Control Controller | [B-ACC-CPP](https://github.com/chipkin/BACnetProfileExample-B-ACC-CPP) ⛔ blocked on [stack #2150](https://github.com/chipkin/cas-bacnet-stack/issues/2150), [#2044](https://github.com/chipkin/cas-bacnet-stack/issues/2044) | Ask | Ask | Ask | Ask | Ask |
-| **B-AACC** Advanced Access Control Controller | [B-AACC-CPP](https://github.com/chipkin/BACnetProfileExample-B-AACC-CPP) ⛔ blocked on [stack #2150](https://github.com/chipkin/cas-bacnet-stack/issues/2150), [#2044](https://github.com/chipkin/cas-bacnet-stack/issues/2044) | Ask | Ask | Ask | Ask | Ask |
+| [**B-ACC**](https://bacnetstack.com/documentation/profiles/b-acc/) Access Control Controller | [B-ACC-CPP](https://github.com/chipkin/BACnetProfileExample-B-ACC-CPP) ⛔ blocked on stack #2150, #2044 | Ask | Ask | Ask | Ask | Ask |
+| [**B-AACC**](https://bacnetstack.com/documentation/profiles/b-aacc/) Advanced Access Control Controller | [B-AACC-CPP](https://github.com/chipkin/BACnetProfileExample-B-AACC-CPP) ⛔ blocked on stack #2150, #2044 | Ask | Ask | Ask | Ask | Ask |
 
 ### Lighting controllers (Annex L.11)
 
 | Profile | C++ | Node.js | C# | Rust | Python | Go |
 |---|---|---|---|---|---|---|
-| **B-LD** Lighting Device | [B-LD-CPP](https://github.com/chipkin/BACnetProfileExample-B-LD-CPP) | Ask | Ask | Ask | Ask | Ask |
-| **B-LS** Lighting Supervisor | [B-LS-CPP](https://github.com/chipkin/BACnetProfileExample-B-LS-CPP) | Ask | Ask | Ask | Ask | Ask |
+| [**B-LD**](https://bacnetstack.com/documentation/profiles/b-ld/) Lighting Device | [B-LD-CPP](https://github.com/chipkin/BACnetProfileExample-B-LD-CPP) | Ask | Ask | Ask | Ask | Ask |
+| [**B-LS**](https://bacnetstack.com/documentation/profiles/b-ls/) Lighting Supervisor | [B-LS-CPP](https://github.com/chipkin/BACnetProfileExample-B-LS-CPP) | Ask | Ask | Ask | Ask | Ask |
 
 ### Elevator controllers (Annex L.13)
 
 | Profile | C++ | Node.js | C# | Rust | Python | Go |
 |---|---|---|---|---|---|---|
-| **B-EM** Elevator Monitor | [B-EM-CPP](https://github.com/chipkin/BACnetProfileExample-B-EM-CPP) | Ask | Ask | Ask | Ask | Ask |
-| **B-EC** Elevator Controller | [B-EC-CPP](https://github.com/chipkin/BACnetProfileExample-B-EC-CPP) | Ask | Ask | Ask | Ask | Ask |
-| **B-AEC** Advanced Elevator Controller | [B-AEC-CPP](https://github.com/chipkin/BACnetProfileExample-B-AEC-CPP) | Ask | Ask | Ask | Ask | Ask |
+| [**B-EM**](https://bacnetstack.com/documentation/profiles/b-em/) Elevator Monitor | [B-EM-CPP](https://github.com/chipkin/BACnetProfileExample-B-EM-CPP) | Ask | Ask | Ask | Ask | Ask |
+| [**B-EC**](https://bacnetstack.com/documentation/profiles/b-ec/) Elevator Controller | [B-EC-CPP](https://github.com/chipkin/BACnetProfileExample-B-EC-CPP) | Ask | Ask | Ask | Ask | Ask |
+| [**B-AEC**](https://bacnetstack.com/documentation/profiles/b-aec/) Advanced Elevator Controller | [B-AEC-CPP](https://github.com/chipkin/BACnetProfileExample-B-AEC-CPP) | Ask | Ask | Ask | Ask | Ask |
 
 ### Authentication and authorization (Annex L.14)
 
 | Profile | C++ | Node.js | C# | Rust | Python | Go |
 |---|---|---|---|---|---|---|
-| **B-AS** Authorization Server | [B-AS-CPP](https://github.com/chipkin/BACnetProfileExample-B-AS-CPP) ⛔ blocked on [stack #2043](https://github.com/chipkin/cas-bacnet-stack/issues/2043) | Ask | Ask | Ask | Ask | Ask |
+| [**B-AS**](https://bacnetstack.com/documentation/profiles/b-as/) Authorization Server | [B-AS-CPP](https://github.com/chipkin/BACnetProfileExample-B-AS-CPP) ⛔ blocked on stack #2043 | Ask | Ask | Ask | Ask | Ask |
 
 ### Miscellaneous (Annex L.7, combinable with any one family)
 
 | Profile | C++ | Node.js | C# | Rust | Python | Go |
 |---|---|---|---|---|---|---|
-| **B-BBMD** Broadcast Management Device | [B-BBMD-CPP](https://github.com/chipkin/BACnetProfileExample-B-BBMD-CPP) | Ask | Ask | Ask | Ask | Ask |
-| **B-ACDC** Access Control Door Controller | [B-ACDC-CPP](https://github.com/chipkin/BACnetProfileExample-B-ACDC-CPP) | Ask | Ask | Ask | Ask | Ask |
-| **B-ACCR** Access Control Credential Reader | [B-ACCR-CPP](https://github.com/chipkin/BACnetProfileExample-B-ACCR-CPP) ⛔ blocked on [stack #3934](https://github.com/chipkin/cas-bacnet-stack/issues/3934) | Ask | Ask | Ask | Ask | Ask |
-| **B-RTR** Router | [B-RTR-CPP](https://github.com/chipkin/BACnetProfileExample-B-RTR-CPP) | Ask | Ask | Ask | Ask | Ask |
-| **B-GW** Gateway | [B-GW-CPP](https://github.com/chipkin/BACnetProfileExample-B-GW-CPP) | Ask | Ask | Ask | Ask | Ask |
-| **B-DAP** Device Address Proxy | [B-DAP-CPP](https://github.com/chipkin/BACnetProfileExample-B-DAP-CPP) ⛔ blocked on [stack #2032](https://github.com/chipkin/cas-bacnet-stack/issues/2032) | Ask | Ask | Ask | Ask | Ask |
-| **B-SCHUB** BACnet/SC Hub | [B-SCHUB-CPP](https://github.com/chipkin/BACnetProfileExample-B-SCHUB-CPP) | Ask | Ask | Ask | Ask | Ask |
-| **B-GENERAL** General device (Annex L.8) | *(satisfied by every example above)* | — | — | — | — | — |
+| [**B-BBMD**](https://bacnetstack.com/documentation/profiles/b-bbmd/) Broadcast Management Device | [B-BBMD-CPP](https://github.com/chipkin/BACnetProfileExample-B-BBMD-CPP) | Ask | Ask | Ask | Ask | Ask |
+| [**B-ACDC**](https://bacnetstack.com/documentation/profiles/b-acdc/) Access Control Door Controller | [B-ACDC-CPP](https://github.com/chipkin/BACnetProfileExample-B-ACDC-CPP) | Ask | Ask | Ask | Ask | Ask |
+| [**B-ACCR**](https://bacnetstack.com/documentation/profiles/b-accr/) Access Control Credential Reader | [B-ACCR-CPP](https://github.com/chipkin/BACnetProfileExample-B-ACCR-CPP) ⛔ blocked on stack #3934 | Ask | Ask | Ask | Ask | Ask |
+| [**B-RTR**](https://bacnetstack.com/documentation/profiles/b-rtr/) Router | [B-RTR-CPP](https://github.com/chipkin/BACnetProfileExample-B-RTR-CPP) | Ask | Ask | Ask | Ask | Ask |
+| [**B-GW**](https://bacnetstack.com/documentation/profiles/b-gw/) Gateway | [B-GW-CPP](https://github.com/chipkin/BACnetProfileExample-B-GW-CPP) | Ask | Ask | Ask | Ask | Ask |
+| [**B-DAP**](https://bacnetstack.com/documentation/profiles/b-dap/) Device Address Proxy | [B-DAP-CPP](https://github.com/chipkin/BACnetProfileExample-B-DAP-CPP) ⛔ blocked on stack #2032 | Ask | Ask | Ask | Ask | Ask |
+| [**B-SCHUB**](https://bacnetstack.com/documentation/profiles/b-schub/) BACnet/SC Hub | [B-SCHUB-CPP](https://github.com/chipkin/BACnetProfileExample-B-SCHUB-CPP) | Ask | Ask | Ask | Ask | Ask |
+| [**B-GENERAL**](https://bacnetstack.com/documentation/profiles/b-general/) General device (Annex L.8) | *(satisfied by every example above)* | — | — | — | — | — |
 
 ### Operator interfaces and workstations (Annex L.1–L.3, L.9–L.10, L.12)
 
@@ -452,25 +471,25 @@ Client-side profiles.
 
 | Profile | C++ | Node.js | C# | Rust | Python | Go |
 |---|---|---|---|---|---|---|
-| **B-OD** Operator Display | [B-OD-CPP](https://github.com/chipkin/BACnetProfileExample-B-OD-CPP) | Ask | Ask | Ask | Ask | Ask |
-| **B-OWS** Operator Workstation | planned | — | — | — | — | — |
-| **B-AWS** Advanced Operator Workstation | planned | — | — | — | — | — |
-| **B-XAWS** Extended Advanced Operator Workstation | planned | — | — | — | — | — |
-| **B-LSAP** Life Safety Annunciator Panel | planned | — | — | — | — | — |
-| **B-LSWS** Life Safety Workstation | planned | — | — | — | — | — |
-| **B-ALSWS** Advanced Life Safety Workstation | planned | — | — | — | — | — |
-| **B-ACSD** Access Control Security Display | planned | — | — | — | — | — |
-| **B-ACWS** Access Control Workstation | planned | — | — | — | — | — |
-| **B-AACWS** Advanced Access Control Workstation | planned | — | — | — | — | — |
-| **B-LOD** Lighting Operator Display | planned | — | — | — | — | — |
-| **B-ALWS** Advanced Lighting Workstation | planned | — | — | — | — | — |
-| **B-LCS** Lighting Control Station | planned | — | — | — | — | — |
-| **B-ALCS** Advanced Lighting Control Station | planned | — | — | — | — | — |
-| **B-ED** Elevator Display | planned | — | — | — | — | — |
-| **B-EWS** Elevator Workstation | planned | — | — | — | — | — |
-| **B-AEWS** Advanced Elevator Workstation | planned | — | — | — | — | — |
+| [**B-OD**](https://bacnetstack.com/documentation/profiles/b-od/) Operator Display | [B-OD-CPP](https://github.com/chipkin/BACnetProfileExample-B-OD-CPP) | Ask | Ask | Ask | Ask | Ask |
+| [**B-OWS**](https://bacnetstack.com/documentation/profiles/b-ows/) Operator Workstation | planned | — | — | — | — | — |
+| [**B-AWS**](https://bacnetstack.com/documentation/profiles/b-aws/) Advanced Operator Workstation | planned | — | — | — | — | — |
+| [**B-XAWS**](https://bacnetstack.com/documentation/profiles/b-xaws/) Extended Advanced Operator Workstation | planned | — | — | — | — | — |
+| [**B-LSAP**](https://bacnetstack.com/documentation/profiles/b-lsap/) Life Safety Annunciator Panel | planned | — | — | — | — | — |
+| [**B-LSWS**](https://bacnetstack.com/documentation/profiles/b-lsws/) Life Safety Workstation | planned | — | — | — | — | — |
+| [**B-ALSWS**](https://bacnetstack.com/documentation/profiles/b-alsws/) Advanced Life Safety Workstation | planned | — | — | — | — | — |
+| [**B-ACSD**](https://bacnetstack.com/documentation/profiles/b-acsd/) Access Control Security Display | planned | — | — | — | — | — |
+| [**B-ACWS**](https://bacnetstack.com/documentation/profiles/b-acws/) Access Control Workstation | planned | — | — | — | — | — |
+| [**B-AACWS**](https://bacnetstack.com/documentation/profiles/b-aacws/) Advanced Access Control Workstation | planned | — | — | — | — | — |
+| [**B-LOD**](https://bacnetstack.com/documentation/profiles/b-lod/) Lighting Operator Display | planned | — | — | — | — | — |
+| [**B-ALWS**](https://bacnetstack.com/documentation/profiles/b-alws/) Advanced Lighting Workstation | planned | — | — | — | — | — |
+| [**B-LCS**](https://bacnetstack.com/documentation/profiles/b-lcs/) Lighting Control Station | planned | — | — | — | — | — |
+| [**B-ALCS**](https://bacnetstack.com/documentation/profiles/b-alcs/) Advanced Lighting Control Station | planned | — | — | — | — | — |
+| [**B-ED**](https://bacnetstack.com/documentation/profiles/b-ed/) Elevator Display | planned | — | — | — | — | — |
+| [**B-EWS**](https://bacnetstack.com/documentation/profiles/b-ews/) Elevator Workstation | planned | — | — | — | — | — |
+| [**B-AEWS**](https://bacnetstack.com/documentation/profiles/b-aews/) Advanced Elevator Workstation | planned | — | — | — | — | — |
 
-⛔ = Blocked Example (blocked on the named stack gap). "Ask" = not yet built for that language; contact Chipkin if you need it. Profile definitions: ANSI/ASHRAE 135-2024 Annex L. BIBB definitions: Annex K. Get the stack: <https://store.chipkin.com/services/stacks/bacnet-stack>.
+⛔ = Blocked Example (blocked on the named stack gap). "Ask" = not yet built for that language; contact Chipkin if you need it. Profile definitions: ANSI/ASHRAE 135-2024 Annex L, and each profile's page on <https://bacnetstack.com/profiles/>. BIBB definitions: Annex K. Get the stack: <https://store.chipkin.com/services/stacks/bacnet-stack>.
 <!-- PROFILE-TABLE:END -->
 
 ## References
@@ -478,9 +497,10 @@ Client-side profiles.
 - **ANSI/ASHRAE Standard 135** (BACnet) - the protocol standard. Object model
   (Clause 12), services (Clause 15), BACnet/IP (Annex J), device profiles
   (Annex L). Purchase / preview via the [ASHRAE store](https://www.ashrae.org/technical-resources/standards-and-guidelines).
-- **What is BACnet?** - Chipkin's introduction:
-  <https://docs.chipkin.com/protocols/bacnet/>.
-- **CAS BACnet Stack** - product page and documentation:
+- **What is BACnet?** - the BACnet primer:
+  <https://bacnetstack.com/documentation/getting-started/bacnet-primer/>.
+- **CAS BACnet Stack documentation** - <https://bacnetstack.com/documentation/>.
+- **CAS BACnet Stack** - product page:
   <https://store.chipkin.com/services/stacks/bacnet-stack>.
 - **CAS BACnet Explorer** - client for testing this device:
   <https://store.chipkin.com/products/tools/cas-bacnet-explorer>.
@@ -489,4 +509,4 @@ Client-side profiles.
 - **Shared helper used by this example** - [`common/README.md`](common/README.md).
 
 See also [TUTORIAL.md](TUTORIAL.md), [docs/PICS.md](docs/PICS.md),
-[CHANGELOG.md](CHANGELOG.md), and [AGENTS.md](AGENTS.md).
+and [CHANGELOG.md](CHANGELOG.md).
