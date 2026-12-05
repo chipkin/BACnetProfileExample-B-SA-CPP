@@ -6,7 +6,8 @@ A B-SA is for being commanded - ANSI/ASHRAE 135-2024 Annex L.4.4:
 device". So the tests read everything the device lists, the way a client
 discovering it does; then command each output at two priorities and watch the
 actuator obey the winner; then disconnect the actuator and send commands it must
-refuse.
+refuse; then, as a management station, tell it to stop initiating
+(DeviceCommunicationControl, the one extra the example carries).
 They are written against the series' shared harness in
 [`../wiretest/`](../wiretest/README.md) (vendored, like `common/`); everything
 specific to this example is here. Python 3 standard library only - nothing to
@@ -63,9 +64,9 @@ temp folder, and the valve actuator is disconnected while that file exists.
    property identifier for each property that exists within the object".
 4. Network Port 1's **`IP_DNS_Server` (406)**, **`FD_BBMD_Address` (418)** and
    **`FD_Subscription_Lifetime` (419)** are each listed and read as a value -
-   the three reads Explorer 4.23.2.0 found failing at stack 6.0.21, reported
-   against B-SS-CPP (#20, #21, #22). The Network Port object is the stack's, the
-   same in every example; this test is copied from B-SS-CPP.
+   one check each for the three reads Explorer 4.23.2.0 found failing at stack
+   6.0.21. The Network Port object is the stack's, the same in every example;
+   this test is copied from B-SS-CPP.
 5. Device **`Database_Revision`** reads 8: the stack starts it at 0 and adds one
    for each object added at start-up (the Device and its seven objects), and
    nothing changes the object database afterwards (cl. 12.11; docs/PICS.md).
@@ -86,15 +87,35 @@ actuator is started three ways, and its help is checked:
    gets an I-Have from Device 389902 with that name (DM-DOB-B).
 3. **Boundaries:** an empty name and a 256-byte name each print a warning and
    keep the default; a 255-byte name (the limit) reads back whole.
-4. **The command line:** `--help` lists `--port`, `--deviceID`, `--deviceName`
-   and `--xml`, and not `--dcc-password` (a B-SA has no
-   DeviceCommunicationControl); with `--xml` the console shows each frame as an
+4. **The command line:** `--help` lists `--port`, `--deviceID`, `--deviceName`,
+   `--dcc-password` and `--xml`; with `--xml` the console shows each frame as an
    XML block.
 
 Against the binary from before `--deviceName` (2026-10-23, Windows) it fails 6
 of 12 checks (the configured name, the ready line, the Who-Has, both warnings,
 the 255-byte name); against the binary before `--xml` and the help fix, 2 of 18
-(the help lists `--dcc-password`; no XML).
+(at the time the help was meant not to list `--dcc-password`; no XML).
+
+## `dcc_test.py` - DeviceCommunicationControl, with a password (DM-DCC-B, an extra)
+
+B-SA does not require DM-DCC-B; the example carries it as an extra (`main.cpp`
+section 5). A smart actuator initiates nothing after its start-up I-Am, so there
+is no message to watch stop; the test checks what a management station sees.
+
+1. Started with `--dcc-password olive`: the console says a password is required,
+   and does not print it.
+2. **When it fails:** DISABLE_INITIATION with a wrong password, and with none ->
+   Error SECURITY / PASSWORD_FAILURE (4/26) (cl. 16.1.1.3.1); the deprecated
+   DISABLE with the right password -> Error SERVICES / SERVICE_REQUEST_DENIED
+   (5/29). The actuator still answers a ReadProperty.
+3. **DISABLE_INITIATION** with the right password -> SimpleACK, and the console
+   shows it; a ReadProperty and a Who-Is are still answered (cl. 16.1.2).
+4. **ENABLE** with the right password -> SimpleACK; the actuator answers.
+5. Started without `--dcc-password`: ENABLE with no password -> SimpleACK.
+
+Mutation (2026-12-05, Windows): with the DeviceCommunicationControl service not
+enabled, every DCC request gets Reject UNRECOGNIZED_SERVICE (9) and 8 of 13
+checks fail (the password, DISABLE, DISABLE_INITIATION, ENABLE and console checks).
 
 ## `commanding_test.py` - the actuator obeys the winning command (what a B-SA is for)
 

@@ -83,10 +83,11 @@ def fault_file_path(port):
     return Path(tempfile.gettempdir()) / f"bsa-actuator-fault-{port}"
 
 
-def start_actuator(args, fault_file=None):
-    """Start the example; with `fault_file`, its disconnected-valve hook watches that path."""
+def start_actuator(args, fault_file=None, options=()):
+    """Start the example with `options` added to its command line; with `fault_file`, its
+    disconnected-valve hook watches that path."""
     environment = {ACTUATOR_FAULT_FILE_VARIABLE: str(fault_file)} if fault_file else None
-    return wiretest.start(args.exe, ["--port", args.port], "actuator", environment)
+    return wiretest.start(args.exe, ["--port", args.port, *options], "actuator", environment)
 
 
 class Actuator:

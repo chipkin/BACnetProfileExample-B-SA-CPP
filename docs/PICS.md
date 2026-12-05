@@ -31,7 +31,8 @@ relay and drive did with the winning command. It answers ReadProperty for every
 required property of every object, accepts WriteProperty to the outputs'
 `Present_Value` (refusing values out of range), reports a disconnected valve
 through Analog Output 1's Reliability and the FAULT bit of Status_Flags, and is
-discoverable by Who-Is / I-Am and Who-Has / I-Have. It is a tutorial for
+discoverable by Who-Is / I-Am and Who-Has / I-Have. It also executes
+DeviceCommunicationControl, an extra B-SA does not require. It is a tutorial for
 implementers of the B-SA profile.
 
 ## 2. BACnet standardized device profile (Annex L)
@@ -50,10 +51,11 @@ superset of B-GENERAL's, a conformant B-SA device also satisfies **B-GENERAL**
 | DS-WP-B | Data Sharing - WriteProperty - B |
 | DM-DDB-B | Device Management - Dynamic Device Binding - B |
 | DM-DOB-B | Device Management - Dynamic Object Binding - B |
+| DM-DCC-B | Device Management - DeviceCommunicationControl - B (supported; extra, not required by B-SA) |
 
 No other BIBBs are supported. In particular this device does **not** support
 DS-RPM-B (ReadPropertyMultiple), DS-COV-B, any alarm and event (AE-*) BIBB,
-scheduling (SCHED-*), trending (T-*), or DM-DCC-B (DeviceCommunicationControl).
+scheduling (SCHED-*), trending (T-*), or DM-RD-B (ReinitializeDevice).
 
 ## 4. Application services supported
 
@@ -65,6 +67,7 @@ scheduling (SCHED-*), trending (T-*), or DM-DCC-B (DeviceCommunicationControl).
 | I-Am | **yes** | - |
 | Who-Has | no | **yes** |
 | I-Have | **yes** | - |
+| DeviceCommunicationControl (extra, not required by B-SA) | no | **yes** - with an optional password, set at start-up with `--dcc-password` (none by default). The deprecated DISABLE is refused with `service-request-denied`. |
 
 An unsolicited I-Am is broadcast to the local subnet at start-up, as well as in
 response to Who-Is.

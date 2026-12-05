@@ -7,9 +7,27 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **DeviceCommunicationControl (DM-DCC-B), an extra B-SA does not require.**
+  `main.cpp` section 5 checks the optional password with common/'s
+  `PasswordMatches` and accepts enable and disable-initiation; the README, PICS,
+  the Device's `Description` and the VeriBACnet project files mark it as an
+  extra, not required by B-SA. `main()` is now section 6.
+- **`--dcc-password <string>`** sets that password at start-up (default empty:
+  no password required). `--help` lists it, and the start-up says when one is set.
+- **`tests/dcc_test.py`**: a wrong or missing password is refused with
+  `password-failure`, the deprecated `disable` with `service-request-denied`;
+  disable-initiation and enable with the right password are accepted and the
+  actuator keeps answering. Run by `run_wire_tests.py`.
+
 ### Changed
 
 - Updated to CAS BACnet Stack 6.x `83e04a2d` (6.1.2, 2026-12-02).
+- `common/` updated to 3.7.0 (shared password check, `--help` hook).
+- **`configuration_test.py`** expects `--dcc-password` in `--help`.
+- **`tests/discovery_test.py`** describes its three named Network Port reads
+  instead of citing issue numbers, in its comments and check messages.
 - **README in the series order:** "Commandable outputs" moves under "The
   scenario". The README names the `STACK_OPTION_PROFILE_B_SA` preset.
 - **Links to the stack documentation on bacnetstack.com:** the profile and BIBB
