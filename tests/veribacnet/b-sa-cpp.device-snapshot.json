@@ -17,7 +17,7 @@
     "vendorId": 389
   },
   "identity": {
-    "applicationSoftwareVersion": "1.4.1",
+    "applicationSoftwareVersion": "1.5.0",
     "firmwareRevision": "6.3.0.0",
     "modelName": "CAS BACnet Stack Example - B-SA",
     "objectName": "Chipkin Example B-SA",
@@ -530,7 +530,7 @@
           "status": "ok",
           "value": {
             "tag": "characterString",
-            "value": "1.4.1"
+            "value": "1.5.0"
           }
         },
         "databaseRevision": {

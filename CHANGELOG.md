@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.5.0] - 2026-12-09
+
 ### Added
 
 - **DeviceCommunicationControl (DM-DCC-B), an extra B-SA does not require.**
@@ -226,6 +228,7 @@ Built on CAS BACnet Stack 6.x (`abd4cee1`, 6.0.21).
 - Cross-platform CMake build that compiles the stack from source, with the
   stack included as a git submodule (clone with `--recursive`).
 
+[1.5.0]: https://github.com/chipkin/BACnetProfileExample-B-SA-CPP/releases/tag/v1.5.0
 [1.4.1]: https://github.com/chipkin/BACnetProfileExample-B-SA-CPP/releases/tag/v1.4.1
 [1.3.0]: https://github.com/chipkin/BACnetProfileExample-B-SA-CPP/releases/tag/v1.3.0
 [1.2.0]: https://github.com/chipkin/BACnetProfileExample-B-SA-CPP/releases/tag/v1.2.0
