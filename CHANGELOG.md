@@ -7,6 +7,81 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.5.0] - 2026-12-09
+
+### Added
+
+- **DeviceCommunicationControl (DM-DCC-B), an extra B-SA does not require.**
+  `main.cpp` section 5 checks the optional password with common/'s
+  `PasswordMatches` and accepts enable and disable-initiation; the README, PICS,
+  the Device's `Description` and the VeriBACnet project files mark it as an
+  extra, not required by B-SA. `main()` is now section 6.
+- **`--dcc-password <string>`** sets that password at start-up (default empty:
+  no password required). `--help` lists it, and the start-up says when one is set.
+- **`tests/dcc_test.py`**: a wrong or missing password is refused with
+  `password-failure`, the deprecated `disable` with `service-request-denied`;
+  disable-initiation and enable with the right password are accepted and the
+  actuator keeps answering. Run by `run_wire_tests.py`.
+
+### Changed
+
+- Updated to CAS BACnet Stack 6.x `343774c8` (6.3.0, 2026-12-09). The PICS
+  Firmware Revision is now 6.3.0.0, and the VeriBACnet project (device snapshot,
+  EPICS and IUT description) is re-captured from the 6.3.0 build.
+- `common/` updated to 3.7.0 (shared password check, `--help` hook).
+- **`configuration_test.py`** expects `--dcc-password` in `--help`.
+- **`tests/discovery_test.py`** describes its three named Network Port reads
+  instead of citing issue numbers, in its comments and check messages.
+- **README in the series order:** "Commandable outputs" moves under "The
+  scenario". The README names the `STACK_OPTION_PROFILE_B_SA` preset.
+- **Links to the stack documentation on bacnetstack.com:** the profile and BIBB
+  pages, building the examples and presets, troubleshooting and debug logging,
+  the new-device checklist, serving property values, the property callbacks,
+  the objects API, the Network Port and the `BACnetStack_Tick()` lifecycle. The
+  README's "What is BACnet?" now points to the BACnet primer.
+- **The profile example table** links each profile to its bacnetstack.com page,
+  and names the stack issues blocked examples wait on without linking them.
+- **`main.cpp` sections are numbered 1..5** by what they do, as in B-SS (the
+  actuator simulation is section 2). The property callback comment and the
+  commandable loop comment are shorter; history notes, references to internal
+  stack files and "At this Stack Pin" are gone.
+- **Plain words instead of undefined terms** ("Simulation", "BACnet Surface",
+  "Failure Mode", "Peer", "Profile Function"); the README defines the Wire Tests.
+- **TUTORIAL.md** lists what the Network Port needs you to serve, and no longer
+  names a stack file that is gone.
+- **TODO.md** no longer refers to an internal test tool.
+- **The Wire Tests** also read `State_Text` past its last element
+  (`failure_modes_test.py`).
+- `common/` 3.7.0 also keeps the device clock it hands the stack
+  (`SetClockOffsetSeconds`, `GetDeviceTime`), for the examples that execute
+  TimeSynchronization; this example does not, so nothing changes here.
+- CI: the checkout no longer leaves the access token in `.git/config`
+  (`persist-credentials: false`). The Wire Tests step is named "Wire Tests": it
+  runs every script in `tests/`, not only discovery.
+- docs/PICS.md gives Firmware Revision 6.1.2.0, the stack this example is built
+  on.
+
+### Fixed
+
+- Reading Multi-State Input 1 `State_Text` with an array index past the end now
+  names the error, `property` / `invalid-array-index`, from the callback too,
+  as the B-SS example does; before, the callback declined without an error code.
+- A declined `Object_Name` reads back as `"Object <type>,<instance>"`, not
+  `"undefined"` (code comment and TUTORIAL).
+- `GetPropertyUnsignedInteger` no longer has a branch for the Network Port's
+  `APDU_Length`: the stack answers it for a BACnet/IP port and never asks.
+- The property callback comment pointed to a README recipe that is in
+  TUTORIAL.md.
+- `ReturnCharacterString` cuts a string to `maxElementCount - 1` octets; the
+  stack refuses one that fills the whole buffer.
+- **The VeriBACnet project matches this build again**, so its 7.1.1 and 7.1.3
+  pass (they failed). The device snapshot is re-captured; the EPICS and IUT
+  description give Firmware_Revision 6.1.2.0 (they had 6.0.23.0), and the EPICS
+  lists the Network Port's BBMD_Accept_FD_Registrations,
+  BBMD_Broadcast_Distribution_Table and BBMD_Foreign_Device_Table, which stack
+  6.1.2 lists on every BACnet/IP port it can make a BBMD (Table 12-71.3,
+  footnote 4).
+
 ## [1.4.1] - 2026-11-02
 
 Built on CAS BACnet Stack 6.x (`1e7dffe2b`).
@@ -153,6 +228,7 @@ Built on CAS BACnet Stack 6.x (`abd4cee1`, 6.0.21).
 - Cross-platform CMake build that compiles the stack from source, with the
   stack included as a git submodule (clone with `--recursive`).
 
+[1.5.0]: https://github.com/chipkin/BACnetProfileExample-B-SA-CPP/releases/tag/v1.5.0
 [1.4.1]: https://github.com/chipkin/BACnetProfileExample-B-SA-CPP/releases/tag/v1.4.1
 [1.3.0]: https://github.com/chipkin/BACnetProfileExample-B-SA-CPP/releases/tag/v1.3.0
 [1.2.0]: https://github.com/chipkin/BACnetProfileExample-B-SA-CPP/releases/tag/v1.2.0

@@ -3,7 +3,7 @@ BACnet Protocol Implementation Conformance Statement
 Vendor Name: "Chipkin Automation Systems"
 Product Name: "CAS BACnet Stack Example - B-SA"
 Product Model Number: "CAS BACnet Stack Example - B-SA"
-Product Description: "A minimal BACnet/IP actuating device built on the CAS BACnet Stack. It presents three commandable output objects (Analog Output, Binary Output, Multi-State Output) and three read-only input objects (Analog Input, Binary Input, Multi-State Input) that report what a simulated valve, relay and drive did with the winning command. It answers ReadProperty for every required property of every object, accepts WriteProperty to the outputs' Present_Value (refusing values out of range), reports a disconnected valve through Analog Output 1's Reliability and the FAULT bit of Status_Flags, and is discoverable by Who-Is / I-Am and Who-Has / I-Have. It is a tutorial for implementers of the B-SA profile."
+Product Description: "A minimal BACnet/IP actuating device built on the CAS BACnet Stack. It presents three commandable output objects (Analog Output, Binary Output, Multi-State Output) and three read-only input objects (Analog Input, Binary Input, Multi-State Input) that report what a simulated valve, relay and drive did with the winning command. It answers ReadProperty for every required property of every object, accepts WriteProperty to the outputs' Present_Value (refusing values out of range), reports a disconnected valve through Analog Output 1's Reliability and the FAULT bit of Status_Flags, and is discoverable by Who-Is / I-Am and Who-Has / I-Have. It also executes DeviceCommunicationControl, an extra B-SA does not require. It is a tutorial for implementers of the B-SA profile."
 
 BACnet Standardized Device Profiles Supported:
 {
@@ -16,12 +16,14 @@ DS-RP-B
 DS-WP-B
 DM-DDB-B
 DM-DOB-B
+DM-DCC-B
 }
 
 BACnet Standard Application Services Supported:
 {
 ReadProperty Execute
 WriteProperty Execute
+DeviceCommunicationControl Execute
 IAm Initiate
 IHave Initiate
 WhoHas Execute
@@ -141,16 +143,16 @@ object-name: "Chipkin Example B-SA"
 object-type: DEVICE
 apdu-segment-timeout: 5000
 apdu-timeout: 10000
-application-software-version: "1.4.1"
-description: "Chipkin CAS BACnet Stack example - B-SA (Smart Actuator) profile. Demonstrates DS-RP-B + DS-WP-B: ReadProperty and WriteProperty with read-only sensor inputs and commandable outputs."
+application-software-version: "1.5.0"
+description: "Chipkin CAS BACnet Stack example - B-SA (Smart Actuator) profile. Demonstrates DS-RP-B + DS-WP-B: ReadProperty and WriteProperty with read-only sensor inputs and commandable outputs. Extra: DM-DCC-B."
 device-address-binding: ?
-firmware-revision: "6.0.23.0"
+firmware-revision: "6.3.0.0"
 max-apdu-length-accepted: 1476
 model-name: "CAS BACnet Stack Example - B-SA"
 number-of-apdu-retries: 3
 object-list: {(analog-input, 1), (analog-output, 1), (binary-input, 1), (binary-output, 1), (device, 389002), (multi-state-input, 1), (multi-state-output, 1), (network-port, 1)}
 protocol-object-types-supported: (T,T,F,T,T,F,F,F,T,F,F,F,F,T,T,F,F,F,F,F,F,F,F,F,F,F,F,F,F,F,F,F,F,F,F,F,F,F,F,F,F,F,F,F,F,F,F,F,F,F,F,F,F,F,F,F,T,F,F,F,F,F,F,F,F)
-protocol-services-supported: (F,F,F,F,F,F,F,F,F,F,F,F,T,F,F,T,F,F,F,F,F,F,F,F,F,F,T,T,F,F,F,F,F,T,T,F,F,F,F,F,F,F,F,F,F,F,F,F,F,F)
+protocol-services-supported: (F,F,F,F,F,F,F,F,F,F,F,F,T,F,F,T,F,T,F,F,F,F,F,F,F,F,T,T,F,F,F,F,F,T,T,F,F,F,F,F,F,F,F,F,F,F,F,F,F,F)
 protocol-version: 1
 segmentation-supported: SEGMENTED-BOTH
 system-status: OPERATIONAL
@@ -198,6 +200,9 @@ ip-dns-server: "host-specific (not recorded)"
 bacnet-ip-mode: NORMAL
 ip-subnet-mask: "host-specific (not recorded)"
 bacnet-ip-udp-port: 47826
+bbmd-accept-fd-registrations: FALSE
+bbmd-broadcast-distribution-table: {}
+bbmd-foreign-device-table: {}
 changes-pending: FALSE
 command: IDLE
 fd-bbmd-address: "host-specific (not recorded)"

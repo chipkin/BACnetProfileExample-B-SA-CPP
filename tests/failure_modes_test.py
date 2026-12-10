@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: CC0-1.0
 # Public-domain example code (CC0) - see ../LICENSE.
-"""B-SA Wire Test: the actuator's Failure Modes - a disconnected actuator, and commands it must refuse.
+"""B-SA Wire Test: how the actuator fails - a disconnected actuator, and requests it must refuse.
 
     python3 tests/failure_modes_test.py [--exe build/BACnetExampleBSA] [--port 47826]
 
@@ -10,7 +10,7 @@
    in question is "reliable""; 12.1 lists NO_OUTPUT, "No physical device is connected
    to the Output object"; 12.3.7: the FAULT flag of Status_Flags is "Logical TRUE (1)
    if the Reliability property is present and does not have a value of
-   NO_FAULT_DETECTED". The test disconnects the Simulation's valve through its
+   NO_FAULT_DETECTED". The test disconnects the simulated valve through its
    test-only hook (it creates the file named by CAS_EXAMPLE_TEST_ACTUATOR_FAULT_FILE):
    Analog Output 1 must read Reliability NO_OUTPUT and FAULT, still take a command
    into its Priority_Array, and the temperature must not follow it; once the file is
@@ -22,6 +22,9 @@
    Output value other than 0 / 1, a Multi-State Output state outside
    1..Number_Of_States; "The property is not writable." PROPERTY /
    WRITE_ACCESS_DENIED: Present_Value of an input. Nothing refused may move anything.
+   15.5.1.3.1 (ReadProperty) - "An array index is provided that is greater than the
+   current length of the array." PROPERTY / INVALID_ARRAY_INDEX: State_Text past its
+   last element.
 """
 import sys
 import time
@@ -33,7 +36,7 @@ import wiretest
 from wiretest import PROPERTY_PRIORITY_ARRAY, application_enumerated, application_real, application_unsigned, \
     record, wait_until
 
-# The Simulation checks the valve once a second; allow that, plus the round trip.
+# The simulation checks the valve once a second; allow that, plus the round trip.
 FAULT_NOTICED_SECONDS = 3.0
 STILL_WATCH_SECONDS = 3.0   # long enough for a connected valve to move 3 C
 
@@ -120,6 +123,11 @@ def refusals(actuator):
             setup.ERROR_CODE_VALUE_OUT_OF_RANGE, multi_state)
     refused(actuator, "Analog Input 1 Present_Value 50.0 (an input is not commandable)", ANALOG_INPUT,
             application_real(50.0), setup.ERROR_CODE_WRITE_ACCESS_DENIED, [(ANALOG_INPUT,)])
+    states = setup.MULTI_STATE_INPUT_NUMBER_OF_STATES
+    answer = actuator.read(MULTI_STATE_INPUT, setup.PROPERTY_STATE_TEXT, states + 1)
+    record(f"ReadProperty of Multi-State Input 1 State_Text[{states + 1}] (it has {states}) "
+           "-> Error PROPERTY / INVALID_ARRAY_INDEX",
+           answer.error == (setup.ERROR_CLASS_PROPERTY, setup.ERROR_CODE_INVALID_ARRAY_INDEX), answer.describe())
 
 
 def main():

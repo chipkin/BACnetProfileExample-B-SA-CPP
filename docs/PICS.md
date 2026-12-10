@@ -18,8 +18,8 @@ see [README.md](../README.md).
 | **Vendor Identifier** | 389 |
 | **Product Name** | CAS BACnet Stack Example - B-SA |
 | **Product Model Number** | CAS BACnet Stack Example - B-SA |
-| **Application Software Version** | 1.4.1 |
-| **Firmware Revision** | 6.0.23.0 (the CAS BACnet Stack version) |
+| **Application Software Version** | 1.5.0 |
+| **Firmware Revision** | 6.3.0.0 (the CAS BACnet Stack version) |
 | **BACnet Protocol Version** | 1 |
 | **BACnet Protocol Revision** | 30 |
 
@@ -31,7 +31,8 @@ relay and drive did with the winning command. It answers ReadProperty for every
 required property of every object, accepts WriteProperty to the outputs'
 `Present_Value` (refusing values out of range), reports a disconnected valve
 through Analog Output 1's Reliability and the FAULT bit of Status_Flags, and is
-discoverable by Who-Is / I-Am and Who-Has / I-Have. It is a tutorial for
+discoverable by Who-Is / I-Am and Who-Has / I-Have. It also executes
+DeviceCommunicationControl, an extra B-SA does not require. It is a tutorial for
 implementers of the B-SA profile.
 
 ## 2. BACnet standardized device profile (Annex L)
@@ -50,10 +51,11 @@ superset of B-GENERAL's, a conformant B-SA device also satisfies **B-GENERAL**
 | DS-WP-B | Data Sharing - WriteProperty - B |
 | DM-DDB-B | Device Management - Dynamic Device Binding - B |
 | DM-DOB-B | Device Management - Dynamic Object Binding - B |
+| DM-DCC-B | Device Management - DeviceCommunicationControl - B (supported; extra, not required by B-SA) |
 
 No other BIBBs are supported. In particular this device does **not** support
 DS-RPM-B (ReadPropertyMultiple), DS-COV-B, any alarm and event (AE-*) BIBB,
-scheduling (SCHED-*), trending (T-*), or DM-DCC-B (DeviceCommunicationControl).
+scheduling (SCHED-*), trending (T-*), or DM-RD-B (ReinitializeDevice).
 
 ## 4. Application services supported
 
@@ -65,6 +67,7 @@ scheduling (SCHED-*), trending (T-*), or DM-DCC-B (DeviceCommunicationControl).
 | I-Am | **yes** | - |
 | Who-Has | no | **yes** |
 | I-Have | **yes** | - |
+| DeviceCommunicationControl (extra, not required by B-SA) | no | **yes** - with an optional password, set at start-up with `--dcc-password` (none by default). The deprecated DISABLE is refused with `service-request-denied`. |
 
 An unsolicited I-Am is broadcast to the local subnet at start-up, as well as in
 response to Who-Is.
@@ -76,14 +79,13 @@ boundary, not a limitation to work around.
 
 Segmentation is **supported in both directions**
 (`Segmentation_Supported` = `segmented-both`), by the stack: at `6.x` @
-`1e7dffe2b` the customer build compiles `STACK_OPTION_SEGMENTATION` in (stack
-#2992), and this example keeps the stack's defaults - `Max_Segments_Accepted`
+`1e7dffe2b` the customer build compiles `STACK_OPTION_SEGMENTATION` in,
+and this example keeps the stack's defaults - `Max_Segments_Accepted`
 16 and `APDU_Segment_Timeout` 5000 ms. Table 12-13 footnote 1: "These
 properties are required if, and shall be present only if, segmentation of any
 kind is supported" - they are not rows in section 11 because its generator lists
 only unconditionally required properties. `Max_APDU_Length_Accepted` is 1476
-octets, the BACnet/IP maximum. (At the previous pin, `abd4cee1`, this example
-answered `no-segmentation`.)
+octets, the BACnet/IP maximum.
 
 ## 6. Standard object types supported
 

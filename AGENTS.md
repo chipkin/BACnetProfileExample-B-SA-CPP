@@ -58,8 +58,8 @@ commands above.
 ## Run
 
 ```bash
-./build/BACnetExampleBSA [--port 47808] [--deviceID 389002] [--deviceName "Chipkin Example B-SA"]   # Linux/macOS
-.\build\Release\BACnetExampleBSA.exe [--port 47808] [--deviceID 389002] [--deviceName "Chipkin Example B-SA"]   # Windows
+./build/BACnetExampleBSA [--port 47808] [--deviceID 389002] [--deviceName "Chipkin Example B-SA"] [--dcc-password <string>] [--xml]   # Linux/macOS
+.\build\Release\BACnetExampleBSA.exe [--port 47808] [--deviceID 389002] [--deviceName "Chipkin Example B-SA"] [--dcc-password <string>] [--xml]   # Windows
 ```
 
 Interactive keys while running: `h` help, `q` quit, up/down disturb the simulated temperature (Analog Input 1).
@@ -69,13 +69,16 @@ Interactive keys while running: `h` help, `q` quit, up/down disturb the simulate
 - Device is named "Chipkin Example B-SA"; objects use the series' colour names; vendor id 389.
 - Implement **only** the services and objects the B-SA profile requires - but
   expose **every required property** of each object for Protocol_Revision 30.
+  The one exception is DM-DCC-B (DeviceCommunicationControl, `main.cpp`
+  section 5), an extra every example in the series carries; README and PICS
+  mark it "not required by B-SA".
 - Outputs are **commandable**: store the 16-slot `Priority_Array` +
   `Relinquish_Default` in the app (the `Commandable` struct); let the stack
   resolve `Present_Value`. Writes land via the `SetProperty*` callbacks (value)
   and `SetPropertyNull` (relinquish).
-- The outputs act through the **Simulation** in `main.cpp` section 1b
-  (`ActuatorSimulationTick()`), driven by `ResolvedCommand()`; it is outside the
-  BACnet Surface and labelled so in the README. Its disconnected-valve hook is
+- The outputs act through the **simulation** in `main.cpp` section 2
+  (`ActuatorSimulationTick()`), driven by `ResolvedCommand()`; it is not BACnet
+  code, and the README says so. Its disconnected-valve hook is
   test-only (`CAS_EXAMPLE_TEST_ACTUATOR_FAULT_FILE`, an environment variable) -
   never a command-line option or a menu key.
 - Match the surrounding code style: `const`-correct parameters, check every stack
@@ -88,8 +91,8 @@ Interactive keys while running: `h` help, `q` quit, up/down disturb the simulate
 ## How to verify a change
 
 The Wire Tests in `tests/` automate this (README "Wire Tests"): discovery,
-commanding at two priorities with the feedback following the winner, and the
-Failure Modes - `python3 tests/run_wire_tests.py --exe build/BACnetExampleBSA`.
+commanding at two priorities with the feedback following the winner, the
+failure modes, and DeviceCommunicationControl - `python3 tests/run_wire_tests.py --exe build/BACnetExampleBSA`.
 Run them after any change. A new check must fail with its feature removed
 (tests/README.md has the mutation table). Beyond them, verification is
 behavioural:
