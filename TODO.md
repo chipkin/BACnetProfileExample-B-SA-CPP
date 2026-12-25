@@ -1,6 +1,6 @@
 # TODO
 
-Open items for this example at v1.5.0 (CAS BACnet Stack `6.x` @ `343774c8d`, 6.3.0).
+Open items for this example at v1.5.0 (CAS BACnet Stack `6.x` @ `1cafa459b`, 6.4.0).
 
 ## Known defects
 
